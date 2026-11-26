@@ -13,19 +13,19 @@ const SELECT_ZOOM = 16;
 
 const COPY = {
   en:{ view:"View", add:"Add", admin:"Admin",
-       viewSub:"Discover places", heroTitle:"Discover amazing places", adminSub:"Manage content",
+       viewSub:"Discover places", near:"Near me", nearOff:"Show all places", nearTitle:"Within about 2 hours of you", nearNone:"No saved places within about 2 hours of your location.", nearLocating:"Locating…", nearDenied:"Could not get your location. Allow location access in the browser.", youAreHere:"You are here", noMatch:"No matching places.", heroTitle:"Discover amazing places", adminSub:"Manage content",
        viewDesc:"Browse and explore amazing locations shared by the community",
-       categories:"Categories", mapHint:"Click the map or search an address to place a pin", addrPh:"Search an address or place…", tour:"Take a tour", stopTour:"Stop tour", showOnly:"Show only these on the map", showingOnly:"Showing only these · Show all", noPlaces:"No places here yet.", ofN:"of", places:"places", addrSaved:"Saved places", addrAddr:"Addresses", addrNone:"No results. Try a street and city.", locate:"Show my location",
+       categories:"Categories", mapHint:"Click the map or search an address to place a pin", addrPh:"Search an address or place…", showOnly:"Show only these on the map", showingOnly:"Showing only these · Show all", noPlaces:"No places here yet.", ofN:"of", places:"places", addrSaved:"Saved places", addrAddr:"Addresses", addrNone:"No results. Try a street and city.", locate:"Show my location",
        locations:"locations", location:"location", search:"Search locations…", clearFilter:"Clear Filter" },
   cs:{ view:"Zobrazit", add:"Přidat", admin:"Správa",
-       viewSub:"Objevte místa", heroTitle:"Objevte úžasná místa", adminSub:"Spravovat obsah",
+       viewSub:"Objevte místa", near:"Poblíž", nearOff:"Zobrazit všechna místa", nearTitle:"Do cca 2 hodin jízdy od vás", nearNone:"V okruhu cca 2 hodin jízdy nejsou žádná uložená místa.", nearLocating:"Zjišťuji polohu…", nearDenied:"Polohu se nepodařilo zjistit. Povolte přístup k poloze v prohlížeči.", youAreHere:"Jste zde", noMatch:"Žádná odpovídající místa.", heroTitle:"Objevte úžasná místa", adminSub:"Spravovat obsah",
        viewDesc:"Procházejte a objevujte úžasná místa sdílená komunitou",
-       categories:"Kategorie", mapHint:"Klikněte na mapu nebo vyhledejte adresu", addrPh:"Hledat adresu nebo místo…", tour:"Projít místa", stopTour:"Zastavit", showOnly:"Zobrazit na mapě jen tyto", showingOnly:"Zobrazeno jen tyto · Zobrazit vše", noPlaces:"Zatím tu nejsou žádná místa.", ofN:"z", places:"míst", addrSaved:"Uložená místa", addrAddr:"Adresy", addrNone:"Nic nenalezeno. Zkuste ulici a město.", locate:"Zobrazit mou polohu",
+       categories:"Kategorie", mapHint:"Klikněte na mapu nebo vyhledejte adresu", addrPh:"Hledat adresu nebo místo…", showOnly:"Zobrazit na mapě jen tyto", showingOnly:"Zobrazeno jen tyto · Zobrazit vše", noPlaces:"Zatím tu nejsou žádná místa.", ofN:"z", places:"míst", addrSaved:"Uložená místa", addrAddr:"Adresy", addrNone:"Nic nenalezeno. Zkuste ulici a město.", locate:"Zobrazit mou polohu",
        locations:"míst", location:"místo", search:"Hledat místa…", clearFilter:"Zrušit filtr" },
   de:{ view:"Ansicht", add:"Hinzufügen", admin:"Verwaltung",
-       viewSub:"Orte entdecken", heroTitle:"Entdecken Sie großartige Orte", adminSub:"Inhalte verwalten",
+       viewSub:"Orte entdecken", near:"In meiner Nähe", nearOff:"Alle Orte zeigen", nearTitle:"Etwa 2 Stunden Fahrt von Ihnen", nearNone:"Keine gespeicherten Orte im Umkreis von etwa 2 Stunden Fahrt.", nearLocating:"Standort wird ermittelt…", nearDenied:"Standort nicht verfügbar. Erlauben Sie den Standortzugriff im Browser.", youAreHere:"Sie sind hier", noMatch:"Keine passenden Orte.", heroTitle:"Entdecken Sie großartige Orte", adminSub:"Inhalte verwalten",
        viewDesc:"Durchstöbern Sie großartige Orte aus der Community",
-       categories:"Kategorien", mapHint:"Auf die Karte klicken oder Adresse suchen", addrPh:"Adresse oder Ort suchen…", tour:"Tour starten", stopTour:"Tour beenden", showOnly:"Nur diese auf der Karte zeigen", showingOnly:"Nur diese sichtbar · Alle zeigen", noPlaces:"Noch keine Orte hier.", ofN:"von", places:"Orte", addrSaved:"Gespeicherte Orte", addrAddr:"Adressen", addrNone:"Keine Treffer. Versuchen Sie Straße und Stadt.", locate:"Meinen Standort zeigen",
+       categories:"Kategorien", mapHint:"Auf die Karte klicken oder Adresse suchen", addrPh:"Adresse oder Ort suchen…", showOnly:"Nur diese auf der Karte zeigen", showingOnly:"Nur diese sichtbar · Alle zeigen", noPlaces:"Noch keine Orte hier.", ofN:"von", places:"Orte", addrSaved:"Gespeicherte Orte", addrAddr:"Adressen", addrNone:"Keine Treffer. Versuchen Sie Straße und Stadt.", locate:"Meinen Standort zeigen",
        locations:"Orte", location:"Ort", search:"Orte suchen…", clearFilter:"Filter löschen" }
 };
 
@@ -177,6 +177,7 @@ function updateBannerStats() {
 
 // the places of the open category cascade out below the category row as cards
 function renderCascade() {
+  if (typeof nearState !== 'undefined' && nearState) return renderNearCascade();
   const box = document.getElementById('catCascade');
   const t = COPY[lang];
   const cat = expandedCatView && categories.find(c => c.id === expandedCatView);
@@ -210,15 +211,16 @@ function renderCascade() {
   const fb = box.querySelector('#cascadeFilter');
   if (fb) fb.addEventListener('click', () => toggleFilter(cat.id));
   box.querySelectorAll('.place-card').forEach(card => card.addEventListener('click', () => {
-    stopTour();
     const loc = locations.find(l => l.id === +card.dataset.id);
     if (!loc) return;
+    showMap();
     flyToPlace(loc.lat, loc.lng, SELECT_ZOOM);
     openDetailsPanel(loc.id);
   }));
 }
 
 function setExpandedCatView(id) {
+  if (nearState) stopNear(true);
   expandedCatView = id;
   document.querySelectorAll('#categoryListView .cat-card').forEach(b => {
     const on = b.dataset.cat === id;
@@ -258,37 +260,153 @@ function flyToBoundsOffset(pts) {
   map.flyToBounds(L.latLngBounds(pts), { paddingTopLeft: [60, 60], paddingBottomRight: [60 + (o.x ? 0 : 0), 60], maxZoom: 15, duration: 1.3, easeLinearity: 0.22 });
 }
 
-// ---------- guided tour ----------
-var tourTimer = null, tourIndex = 0;
-function tourList() {
-  const order = categories.map(c => c.id);
-  return getVisibleLocations().slice().sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || String(a.created_at).localeCompare(String(b.created_at)));
+// ---------- Near me: places within about 2 hours' drive, connected to where you are ----------
+var nearState = null, nearLayer = null, nearBusy = false;
+const NEAR_MAX_MIN = 120;
+function haversineKm(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
-function setTourLabel() {
-  const on = tourTimer !== null;
-  document.getElementById('tourLabel').textContent = on ? COPY[lang].stopTour : COPY[lang].tour;
-  const ic = document.querySelector('#tourBtn .btn-icon');
-  ic.innerHTML = iconSvg(on ? 'stop' : 'route', 16);
-  document.getElementById('tourBtn').classList.toggle('on', on);
-  if (!on) document.getElementById('tourBtn').classList.remove('tick');
+function showMap() { const w = document.getElementById('mapWrap'); if (w.getBoundingClientRect().top > window.innerHeight * 0.45 || w.getBoundingClientRect().bottom < 0) w.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+function fmtDrive(min) { min = Math.round(min); return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? (min % 60) + ' min' : ''}`.trim() : `${min} min`; }
+function setNearLabel() {
+  const on = !!nearState, t = COPY[lang];
+  document.getElementById('nearLabel').textContent = nearBusy ? t.nearLocating : on ? t.nearOff : t.near;
+  const ic = document.querySelector('#nearBtn .btn-icon');
+  if (ic) ic.innerHTML = iconSvg(on ? 'x' : 'target', 16);
+  document.getElementById('nearBtn').classList.toggle('on', on);
 }
-function tourStep() {
-  const list = tourList();
-  if (!list.length) return stopTour();
-  const loc = list[tourIndex % list.length];
-  tourIndex++;
-  flyToPlace(loc.lat, loc.lng, 14);
-  openDetailsPanel(loc.id);
-  const tb = document.getElementById('tourBtn'); tb.classList.remove('tick'); void tb.offsetWidth; tb.classList.add('tick');
-  tourTimer = setTimeout(tourStep, 6000);
+async function roadTimes(origin, locs) {
+  // real driving distances/times from the free OSRM demo server; falls back to an estimate
+  try {
+    const coords = [origin, ...locs].map(p => `${p.lng},${p.lat}`).join(';');
+    const res = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration,distance`);
+    const j = await res.json();
+    if (j.code !== 'Ok') throw new Error('osrm');
+    return locs.map((l, i) => ({ loc: l, min: j.durations[0][i + 1] / 60, km: j.distances[0][i + 1] / 1000, road: true }));
+  } catch {
+    return locs.map(l => { const km = haversineKm(origin, l) * 1.3; return { loc: l, min: km / 70 * 60, km, road: false }; });
+  }
 }
-function startTour() { stopTour(true); tourIndex = 0; tourTimer = setTimeout(() => {}, 0); setTourLabel(); tourStep(); }
-function stopTour(silent) {
-  if (tourTimer !== null) { clearTimeout(tourTimer); tourTimer = null; }
-  if (!silent) setTourLabel();
+function startNear() {
+  if (nearBusy) return;
+  if (!navigator.geolocation) return showToast(COPY[lang].nearDenied, true);
+  nearBusy = true; setNearLabel();
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const origin = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const candidates = locations.filter(l => haversineKm(origin, l) <= 170);
+    let items = candidates.length ? await roadTimes(origin, candidates) : [];
+    items = items.filter(x => x.min <= NEAR_MAX_MIN).sort((x, y) => x.min - y.min);
+    nearBusy = false;
+    if (!items.length) { setNearLabel(); return showToast(COPY[lang].nearNone, true); }
+    expandedCatView = null; activeFilters.clear();
+    nearState = { origin, items };
+    renderViewCategoryList(); renderMarkers(); drawNear(); updateStatusCluster(); setNearLabel();
+  }, () => { nearBusy = false; setNearLabel(); showToast(COPY[lang].nearDenied, true); },
+  { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 });
 }
-document.getElementById('tourBtn').addEventListener('click', () => { tourTimer !== null ? stopTour() : startTour(); });
-map.on('dragstart', () => stopTour());
+function drawNear() {
+  if (nearLayer) { map.removeLayer(nearLayer); nearLayer = null; }
+  if (!nearState) return;
+  const { origin, items } = nearState;
+  nearLayer = L.layerGroup().addTo(map);
+  showMap();
+  items.forEach(({ loc }, idx) => {
+    const line = L.polyline([[origin.lat, origin.lng], [loc.lat, loc.lng]], { className: 'near-line', weight: 3, dashArray: '2 10', lineCap: 'round', interactive: false }).addTo(nearLayer);
+    if (idx < 8) fetch(`https://router.project-osrm.org/route/v1/driving/${origin.lng},${origin.lat};${loc.lng},${loc.lat}?overview=simplified&geometries=geojson`)
+      .then(r => r.json()).then(j => {
+        if (!nearState || !nearLayer || j.code !== 'Ok') return;
+        nearLayer.removeLayer(line);
+        L.polyline(j.routes[0].geometry.coordinates.map(c => [c[1], c[0]]), { className: 'near-road', weight: 4, interactive: false }).addTo(nearLayer);
+      }).catch(() => {});
+  });
+  L.marker([origin.lat, origin.lng], { interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'leaflet-div-icon', iconSize: [28, 28], iconAnchor: [14, 14], html: '<div class="search-pin"><span></span></div>' }) })
+    .bindTooltip(COPY[lang].youAreHere, { permanent: true, direction: 'top', offset: [0, -14], className: 'search-tip' }).addTo(nearLayer);
+  map.flyToBounds(L.latLngBounds([[origin.lat, origin.lng], ...items.map(x => [x.loc.lat, x.loc.lng])]), { padding: [70, 70], maxZoom: 12, duration: 1.3 });
+}
+function stopNear(silent) {
+  if (!nearState) return;
+  nearState = null;
+  if (nearLayer) { map.removeLayer(nearLayer); nearLayer = null; }
+  setNearLabel();
+  if (!silent) { renderViewCategoryList(); renderMarkers(); updateStatusCluster(); }
+}
+function renderNearCascade() {
+  const box = document.getElementById('catCascade'), t = COPY[lang];
+  const { items } = nearState;
+  box.style.setProperty('--cat', 'var(--mode)');
+  box.innerHTML = `<div class="cascade-inner">
+    <div class="cascade-head">
+      <span class="cascade-title"><span class="cat-card-ico">${iconSvg('target', 16)}</span>${t.nearTitle}<small>${items.length} ${t.places}</small></span>
+      <span class="cascade-actions"><button class="cat-filter-btn on" id="cascadeFilter">${t.nearOff}</button></span>
+    </div>
+    <div class="cascade-row">${items.map(({ loc, km, min, road }, n) => {
+      const cat = categoryById(loc.category);
+      return `<button class="place-card" data-id="${loc.id}" style="--n:${n};--cat:${cat.color}">
+        <span class="place-media"${loc.photo ? ` style="background-image:url('${loc.photo.replace(/'/g, '%27')}')"` : ''}>
+          ${loc.photo ? '' : `<span class="place-fallback">${iconSvg(cat.icon, 30)}</span>`}
+          <span class="place-num">${n + 1}</span>
+        </span>
+        <span class="place-name">${escapeHtml(loc.name)}</span>
+        <span class="place-meta">${road ? '' : '≈ '}${Math.round(km)} km · ${fmtDrive(min)}</span>
+      </button>`; }).join('')}</div></div>`;
+  box.classList.add('open');
+  box.querySelector('#cascadeFilter').addEventListener('click', () => stopNear());
+  box.querySelectorAll('.place-card').forEach(card => card.addEventListener('click', () => {
+    const loc = locations.find(l => l.id === +card.dataset.id);
+    if (loc) { showMap(); flyToPlace(loc.lat, loc.lng, 14); openDetailsPanel(loc.id); }
+  }));
+}
+document.getElementById('nearBtn').addEventListener('click', () => { nearState ? stopNear() : startNear(); });
+
+// ---------- search in the banner: best matches cascade under the field ----------
+var vsItems = [], vsActive = -1;
+const vsInput = document.getElementById('searchInputView');
+const vsBox = document.getElementById('viewSearchResults');
+function scoreMatch(l, term) {
+  const name = l.name.toLowerCase(), cat = (categoryById(l.category).label || '').toLowerCase(), desc = (l.description || '').toLowerCase();
+  if (name === term) return 120;
+  if (name.startsWith(term)) return 100;
+  if (name.split(/[\s\-,.]+/).some(w => w.startsWith(term))) return 80;
+  if (name.includes(term)) return 60;
+  if (cat.includes(term)) return 40;
+  if (desc.includes(term)) return 20;
+  return 0;
+}
+function renderViewSearch() {
+  const term = vsInput.value.toLowerCase().trim();
+  if (!term) { vsBox.classList.add('hidden'); vsItems = []; return; }
+  vsItems = locations.map(l => ({ l, s: scoreMatch(l, term) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.l.name.localeCompare(b.l.name)).slice(0, 6).map(x => x.l);
+  vsBox.innerHTML = vsItems.length
+    ? vsItems.map((l, i) => { const c = categoryById(l.category); return `<div class="addr-item${i === 0 ? ' active' : ''}" role="option" data-i="${i}"><span class="addr-badge" style="background:${c.color}26;color:${c.color}">${iconSvg(c.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(c.label)}</small></span></div>`; }).join('')
+    : `<div class="addr-empty">${COPY[lang].noMatch}</div>`;
+  vsActive = vsItems.length ? 0 : -1;
+  vsBox.classList.remove('hidden');
+}
+function pickViewSearch(l) {
+  if (!l) return;
+  vsBox.classList.add('hidden');
+  vsInput.value = l.name;
+  showMap();
+  flyToPlace(l.lat, l.lng, SELECT_ZOOM);
+  openDetailsPanel(l.id);
+}
+vsInput.addEventListener('input', renderViewSearch);
+vsInput.addEventListener('focus', renderViewSearch);
+vsInput.addEventListener('keydown', (e) => {
+  const rows = [...vsBox.querySelectorAll('.addr-item')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!rows.length) return; e.preventDefault();
+    vsActive = (vsActive + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+    rows.forEach((r, i) => r.classList.toggle('active', i === vsActive));
+  } else if (e.key === 'Enter') { e.preventDefault(); pickViewSearch(vsItems[Math.max(vsActive, 0)]); }
+  else if (e.key === 'Escape') { vsBox.classList.add('hidden'); vsInput.blur(); }
+});
+vsBox.addEventListener('mousedown', (e) => { const r = e.target.closest('.addr-item'); if (r) { e.preventDefault(); pickViewSearch(vsItems[+r.dataset.i]); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.vb-actions .search-box')) vsBox.classList.add('hidden'); });
 
 function renderAdminCategoryList() {
   const el = document.getElementById('categoryListAdmin');
@@ -353,7 +471,6 @@ function renderAdminCategoryList() {
 document.getElementById('searchInputAdmin').addEventListener('input', () => renderAdminCategoryList());
 
 // Search in View mode: text search still narrows the map/markers alongside category filters
-document.getElementById('searchInputView').addEventListener('input', () => renderMarkers());
 
 function toggleFilter(catId) {
   if (activeFilters.has(catId)) activeFilters.delete(catId);
@@ -406,7 +523,7 @@ function updateStatusCluster() {
 
   const visibleCount = getVisibleLocations().length;
   const countPill = document.getElementById('countPill');
-  if (mode === 'view' && activeFilters.size > 0) {
+  if (mode === 'view' && (activeFilters.size > 0 || nearState)) {
     countPill.textContent = `${visibleCount} ${visibleCount === 1 ? t.location : t.locations} (${locations.length} total)`;
   } else {
     countPill.textContent = `${locations.length} ${locations.length === 1 ? t.location : t.locations}`;
@@ -416,12 +533,8 @@ function updateStatusCluster() {
 // ===================== Marker rendering (respects View filters + search) ====================
 function getVisibleLocations() {
   if (mode !== 'view') return locations;
-  const term = document.getElementById('searchInputView').value.toLowerCase().trim();
-  return locations.filter(l => {
-    const matchesFilter = activeFilters.size === 0 || activeFilters.has(l.category);
-    const matchesSearch = !term || l.name.toLowerCase().includes(term) || (l.description || '').toLowerCase().includes(term);
-    return matchesFilter && matchesSearch;
-  });
+  if (typeof nearState !== 'undefined' && nearState) { const ids = new Set(nearState.items.map(x => x.loc.id)); return locations.filter(l => ids.has(l.id)); }
+  return locations.filter(l => activeFilters.size === 0 || activeFilters.has(l.category));
 }
 
 function renderMarkers() {
@@ -432,7 +545,6 @@ function renderMarkers() {
     const marker = L.marker([loc.lat, loc.lng], { icon: pinIcon(cat.color, cat.icon) }).addTo(map);
     marker.bindTooltip(escapeHtml(loc.name), { direction: 'top', offset: [0, -40], className: 'pin-tip', opacity: 1 });
     marker.on('click', () => {
-      stopTour();
       flyToPlace(loc.lat, loc.lng, SELECT_ZOOM);
       openDetailsPanel(loc.id);
     });
@@ -463,7 +575,7 @@ function setMode(next) {
   }
   mode = next;
   document.body.dataset.mode = mode;
-  if (typeof stopTour === 'function') stopTour();
+  if (typeof stopNear === 'function') stopNear(true);
   if (typeof clearSearchPin === 'function') clearSearchPin();
   document.getElementById('viewModeBtn').classList.toggle('active', mode === 'view');
   document.getElementById('addModeBtn').classList.toggle('active', mode === 'add');
@@ -509,7 +621,7 @@ function setLang(code) {
   document.getElementById('addrInput').placeholder = t.addrPh;
   document.getElementById('addrInput').setAttribute('aria-label', t.addrPh);
   document.getElementById('locateBtn').title = t.locate;
-  if (typeof setTourLabel === 'function') { setTourLabel(); renderViewCategoryList(); }
+  if (typeof setNearLabel === 'function') { setNearLabel(); renderViewCategoryList(); }
 
   document.querySelector('#sidebarView h2').textContent = t.heroTitle;
   document.querySelector('#sidebarView .sidebar-sub').textContent = t.viewSub;
@@ -897,7 +1009,6 @@ async function openDetailsPanel(id, startInEdit = false) {
   if (startInEdit && adminToken) openEditBody(loc);
 }
 document.getElementById('detailsCloseBtn').addEventListener('click', () => {
-  stopTour();
   detailsOverlay.classList.add('hidden');
   markSelected(null);
   currentDetailsId = null;
@@ -1219,7 +1330,6 @@ function renderPager(id) {
   document.getElementById('pagerText').textContent = `${i + 1} ${COPY[lang].ofN} ${list.length} · ${cat.label}`;
   pager.classList.remove('hidden');
   const go = (d) => {
-    stopTour();
     const n = list[(i + d + list.length) % list.length];
     flyToPlace(n.lat, n.lng, SELECT_ZOOM);
     openDetailsPanel(n.id);

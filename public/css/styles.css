@@ -752,3 +752,18 @@ html[data-theme="dark"] body[data-mode="view"] .vb-stats b{color:#8DB1FF;}
 .cat-cascade.open .cascade-inner{margin-top:20px;}
 @media (max-width:1100px){ .vb-copy h2{font-size:34px;} }
 @media (max-width:600px){ .vb-copy h2{font-size:30px;} }
+
+/* ---- banner: dropdown must be able to overflow; the art is clipped by its own wrapper ---- */
+.view-banner{overflow:visible;z-index:40;}
+.vb-art-wrap{position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;}
+.vb-art-wrap .vb-art{position:absolute;}
+.vb-actions .search-box{position:relative;}
+.vs-results{top:calc(100% + 10px);left:0;right:auto;width:max(100%,340px);z-index:80;}
+.vs-results .addr-item.active{background:var(--mode-soft);}
+
+/* ---- Near me ---- */
+.near-line{stroke:var(--mode);opacity:.75;animation:trail 1.6s linear infinite;}
+.near-road{stroke:var(--mode);opacity:.9;stroke-linecap:round;stroke-linejoin:round;}
+.place-meta{padding:0 14px;font-size:12.5px;font-weight:700;color:var(--mode);}
+html[data-theme="dark"] body[data-mode="view"] .place-meta{color:#8DB1FF;}
+@media (max-width:1100px){ .vs-results{width:100%;} }

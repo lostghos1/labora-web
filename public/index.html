@@ -101,14 +101,14 @@
     <section class="map-col">
       <!-- ============ View banner: title, search, categories and their places ============ -->
       <aside id="sidebarView" class="view-banner">
-        <svg class="vb-art" viewBox="0 0 600 300" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+        <div class="vb-art-wrap"><svg class="vb-art" viewBox="0 0 600 300" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
           <path d="M470 150c0-60-50-100-110-96-62 4-92 46-132 70-46 27-96 22-112 70-14 44 26 84 82 90 70 8 118-28 176-34 62-6 96-40 96-100z"/>
           <path d="M452 152c0-50-42-82-92-80-52 3-78 38-112 58-40 23-82 18-96 58-12 37 22 70 70 76 60 7 100-24 150-29 52-5 80-34 80-83z"/>
           <path d="M432 152c0-40-34-64-74-62-42 3-64 30-92 46-32 19-66 14-78 46-10 30 18 56 58 62 50 6 82-18 124-24 42-5 62-26 62-68z"/>
           <path d="M410 152c0-30-26-48-56-46-32 2-50 22-72 34-26 15-52 11-62 36-8 23 14 42 46 48 40 5 66-12 98-17 34-4 46-20 46-55z"/>
           <path d="M386 152c0-20-18-32-40-30-24 2-38 14-54 24-18 11-36 8-44 26-6 16 10 30 34 33 30 4 50-8 74-12 24-3 30-14 30-41z"/>
           <path d="M360 150c0-11-10-18-24-17-14 1-24 8-34 14-10 6-20 4-25 14-3 9 6 17 21 19 18 2 30-5 44-7 14-2 18-9 18-23z"/>
-        </svg>
+        </svg></div>
         <div class="vb-head">
           <div class="vb-copy">
             <span class="sidebar-glyph" data-icon="eye"></span>
@@ -124,9 +124,10 @@
             <div class="vb-actions">
               <div class="search-box">
                 <span class="btn-icon" data-icon="search"></span>
-                <input id="searchInputView" placeholder="Search locations…" />
+                <input id="searchInputView" placeholder="Search locations…" autocomplete="off" />
+                <div id="viewSearchResults" class="addr-results vs-results hidden" role="listbox"></div>
               </div>
-              <button id="tourBtn" class="tour-btn"><span class="btn-icon" data-icon="route"></span><span id="tourLabel">Take a tour</span></button>
+              <button id="nearBtn" class="tour-btn"><span class="btn-icon" data-icon="target"></span><span id="nearLabel">Near me</span></button>
             </div>
           </div>
         </div>
