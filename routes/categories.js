@@ -1,80 +1,38 @@
 const express = require('express');
-const { db, encryptField, decryptField } = require('../db/database');
+const { q } = require('../db/database');
 const { requireAdmin } = require('../middleware/auth');
-
 const router = express.Router();
+const ICONS = ['ball', 'droplet', 'image', 'music', 'food', 'pin', 'star', 'tree', 'building', 'camera'];
+const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'Server error.' }); });
+const slug = s => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 40);
 
-function toPublic(row) {
-  return {
-    id: row.id,
-    label: decryptField(row.label_enc),
-    icon: row.icon,
-    color: row.color,
-    sort_order: row.sort_order,
-  };
-}
+router.get('/', wrap(async (req, res) => {
+  const cats = await q.all('SELECT * FROM categories ORDER BY sort_order ASC, created_at ASC');
+  const counts = await q.all('SELECT category_id, COUNT(*) AS c FROM locations GROUP BY category_id');
+  const m = Object.fromEntries(counts.map(c => [c.category_id, Number(c.c)]));
+  res.json(cats.map(c => ({ id: c.id, label: c.label, icon: c.icon, color: c.color, sort_order: c.sort_order, count: m[c.id] || 0 })));
+}));
 
-function slugify(label) {
-  return String(label)
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '')
-    .slice(0, 40);
-}
+router.post('/', requireAdmin, wrap(async (req, res) => {
+  const { label, icon, color } = req.body || {};
+  if (!label || !String(label).trim() || String(label).length > 40) return res.status(400).json({ error: 'Category name is required (max 40 characters).' });
+  if (!ICONS.includes(icon)) return res.status(400).json({ error: 'Pick an icon.' });
+  if (!/^#[0-9A-Fa-f]{6}$/.test(color || '')) return res.status(400).json({ error: 'Color must be a hex value like #3B82F6.' });
+  const id = slug(label);
+  if (!id) return res.status(400).json({ error: 'Invalid name.' });
+  if (await q.get('SELECT id FROM categories WHERE id = ?', [id])) return res.status(409).json({ error: 'That category already exists.' });
+  const m = await q.get('SELECT MAX(sort_order) AS m FROM categories');
+  const order = (Number(m && m.m) || 0) + 1;
+  await q.run('INSERT INTO categories (id,label,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?)', [id, String(label).trim(), icon, color, order, q.now()]);
+  res.status(201).json({ id, label: String(label).trim(), icon, color, sort_order: order, count: 0 });
+}));
 
-// GET /api/categories — public, with a live count of locations in each
-router.get('/', (req, res) => {
-  const categories = db.prepare('SELECT * FROM categories ORDER BY sort_order ASC, created_at ASC').all();
-  const counts = db.prepare('SELECT category_id, COUNT(*) AS c FROM locations GROUP BY category_id').all();
-  const countMap = Object.fromEntries(counts.map(c => [c.category_id, c.c]));
-
-  const result = categories.map(cat => ({
-    ...toPublic(cat),
-    count: countMap[cat.id] || 0,
-  }));
-  res.json(result);
-});
-
-const ICON_KEYS = ['ball', 'droplet', 'image', 'music', 'food', 'pin', 'star', 'tree', 'building', 'camera'];
-
-// POST /api/categories — admin only
-router.post('/', requireAdmin, (req, res) => {
-  const { label, icon, color } = req.body;
-  if (!label || !label.trim()) return res.status(400).json({ error: 'Category label is required.' });
-  if (!icon || !ICON_KEYS.includes(icon)) return res.status(400).json({ error: `Icon must be one of: ${ICON_KEYS.join(', ')}.` });
-  if (!color || !/^#[0-9A-Fa-f]{6}$/.test(color)) return res.status(400).json({ error: 'Category color must be a hex value like #3B82F6.' });
-
-  const id = slugify(label);
-  if (!id) return res.status(400).json({ error: 'Could not derive a valid id from that label.' });
-
-  const existing = db.prepare('SELECT id FROM categories WHERE id = ?').get(id);
-  if (existing) return res.status(409).json({ error: 'A category with a matching id already exists.' });
-
-  const maxOrder = db.prepare('SELECT MAX(sort_order) AS m FROM categories').get().m || 0;
-
-  db.prepare(`
-    INSERT INTO categories (id, label_enc, icon, color, sort_order)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(id, encryptField(label.trim()), icon, color, maxOrder + 1);
-
-  const created = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
-  res.status(201).json({ ...toPublic(created), count: 0 });
-});
-
-// DELETE /api/categories/:id — admin only. Locations already using this
-// category are moved to "others" (created by default and treated as the
-// fallback bucket) rather than deleted.
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, wrap(async (req, res) => {
   const { id } = req.params;
   if (id === 'others') return res.status(400).json({ error: 'The "Others" category cannot be deleted.' });
-
-  const existing = db.prepare('SELECT * FROM categories WHERE id = ?').get(id);
-  if (!existing) return res.status(404).json({ error: 'Category not found.' });
-
-  db.prepare('UPDATE locations SET category_id = ? WHERE category_id = ?').run('others', id);
-  db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+  if (!(await q.get('SELECT id FROM categories WHERE id = ?', [id]))) return res.status(404).json({ error: 'Category not found.' });
+  await q.run("UPDATE locations SET category_id = 'others' WHERE category_id = ?", [id]);
+  await q.run('DELETE FROM categories WHERE id = ?', [id]);
   res.json({ success: true });
-});
-
+}));
 module.exports = router;

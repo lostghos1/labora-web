@@ -7,12 +7,12 @@
 <meta name="description" content="Interactive map application for discovering and sharing amazing locations across the Saxony-Czech border region" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232F6FED'/%3E%3Cstop offset='1' stop-color='%237C5CFC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='url(%23g)'/%3E%3Cpath d='M50 22c-12 0-22 9-22 21 0 16 22 35 22 35s22-19 22-35c0-12-10-21-22-21z' fill='white'/%3E%3Ccircle cx='50' cy='43' r='9' fill='%232F6FED'/%3E%3C/svg%3E" />
 
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/styles.css" />
 </head>
-<body>
+<body data-mode="view">
 
 <div class="app">
 
@@ -20,8 +20,8 @@
     <div class="brand">
       <span class="brand-icon" data-icon="pin" data-icon-size="22"></span>
       <div class="brand-text">
-        <span class="brand-badge">Student Project</span>
-        <span class="brand-title">Discover Amazing Places</span>
+        <span class="brand-name">LABORA</span>
+        <span class="brand-sub"><span class="brand-badge">Student Project</span><span class="brand-title">Discover Amazing Places</span></span>
       </div>
     </div>
 
@@ -61,27 +61,6 @@
       <span class="btn-icon" data-icon="chevronDown"></span> Categories
     </button>
 
-    <!-- ============ Sidebar: View mode (categories act as filters) ============ -->
-    <aside id="sidebarView" class="sidebar">
-      <div class="sidebar-title-row">
-        <span class="sidebar-glyph" data-icon="eye"></span>
-        <div>
-          <h2>View</h2>
-          <p class="sidebar-sub">Discover places</p>
-        </div>
-      </div>
-      <p class="sidebar-desc">Browse and explore amazing locations shared by the community</p>
-
-      <div class="search-box">
-        <span class="btn-icon" data-icon="search"></span>
-        <input id="searchInputView" placeholder="Search locations…" />
-      </div>
-
-      <div class="cat-heading">Categories</div>
-      <div id="categoryListView" class="cat-list"></div>
-      <button id="clearFiltersBtn" class="btn-ghost clear-filters-btn hidden"><span class="btn-icon" data-icon="x"></span>Clear Filter</button>
-    </aside>
-
     <!-- ============ Sidebar: Admin mode ============ -->
     <aside id="sidebarAdmin" class="sidebar hidden">
       <div class="sidebar-title-row">
@@ -118,17 +97,66 @@
       <div id="categoryListAdmin" class="cat-list"></div>
     </aside>
 
-    <!-- ============ Map ============ -->
-    <div id="mapWrap" class="map-wrap">
-      <div id="mapHint" class="map-hint hidden">
-        <span class="btn-icon" data-icon="target"></span> Click anywhere on the map to add a new location
+    <!-- ============ Map column: address bar + map ============ -->
+    <section class="map-col">
+      <!-- ============ View banner: title, search, categories and their places ============ -->
+      <aside id="sidebarView" class="view-banner">
+        <svg class="vb-art" viewBox="0 0 600 300" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+          <path d="M470 150c0-60-50-100-110-96-62 4-92 46-132 70-46 27-96 22-112 70-14 44 26 84 82 90 70 8 118-28 176-34 62-6 96-40 96-100z"/>
+          <path d="M452 152c0-50-42-82-92-80-52 3-78 38-112 58-40 23-82 18-96 58-12 37 22 70 70 76 60 7 100-24 150-29 52-5 80-34 80-83z"/>
+          <path d="M432 152c0-40-34-64-74-62-42 3-64 30-92 46-32 19-66 14-78 46-10 30 18 56 58 62 50 6 82-18 124-24 42-5 62-26 62-68z"/>
+          <path d="M410 152c0-30-26-48-56-46-32 2-50 22-72 34-26 15-52 11-62 36-8 23 14 42 46 48 40 5 66-12 98-17 34-4 46-20 46-55z"/>
+          <path d="M386 152c0-20-18-32-40-30-24 2-38 14-54 24-18 11-36 8-44 26-6 16 10 30 34 33 30 4 50-8 74-12 24-3 30-14 30-41z"/>
+          <path d="M360 150c0-11-10-18-24-17-14 1-24 8-34 14-10 6-20 4-25 14-3 9 6 17 21 19 18 2 30-5 44-7 14-2 18-9 18-23z"/>
+        </svg>
+        <div class="vb-head">
+          <div class="vb-copy">
+            <span class="sidebar-glyph" data-icon="eye"></span>
+            <h2>Discover amazing places</h2>
+            <p class="sidebar-sub hidden">Discover places</p>
+            <p class="sidebar-desc">Browse and explore amazing locations shared by the community</p>
+          </div>
+          <div class="vb-side">
+            <div class="vb-stats">
+              <div><b id="statPlaces">0</b><span id="statPlacesLabel">places</span></div>
+              <div><b id="statCats">0</b><span id="statCatsLabel">categories</span></div>
+            </div>
+            <div class="vb-actions">
+              <div class="search-box">
+                <span class="btn-icon" data-icon="search"></span>
+                <input id="searchInputView" placeholder="Search locations…" />
+              </div>
+              <button id="tourBtn" class="tour-btn"><span class="btn-icon" data-icon="route"></span><span id="tourLabel">Take a tour</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="vb-cats">
+          <div id="categoryListView" class="cat-strip"></div>
+          <button id="clearFiltersBtn" class="btn-ghost clear-filters-btn hidden"><span class="btn-icon" data-icon="x"></span>Clear Filter</button>
+        </div>
+        <div id="catCascade" class="cat-cascade" aria-live="polite"></div>
+      </aside>
+
+      <div class="map-toolbar">
+        <div id="addrSearch" class="addr-search">
+          <span class="addr-ico" data-icon="search"></span>
+          <input id="addrInput" type="text" autocomplete="off" spellcheck="false" placeholder="Search an address or place…" aria-label="Search an address or place" />
+          <button id="addrClear" class="x-btn hidden" aria-label="Clear search"><span data-icon="x"></span></button>
+          <div id="addrResults" class="addr-results hidden" role="listbox"></div>
+        </div>
+        <button id="locateBtn" class="tool-btn" title="Show my location" aria-label="Show my location"><span data-icon="target"></span></button>
+        <div id="mapHint" class="map-hint hidden">
+          <span class="btn-icon" data-icon="target"></span> Click the map or search an address to place a pin
+        </div>
       </div>
-      <div id="map"></div>
-      <div id="loadingBanner" class="loading-banner">
-        <div class="spinner"></div>
-        <div>Loading your map…</div>
+      <div id="mapWrap" class="map-wrap">
+        <div id="map"></div>
+        <div id="loadingBanner" class="loading-banner">
+          <div class="spinner"></div>
+          <div>Loading your map…</div>
+        </div>
       </div>
-    </div>
+    </section>
   </main>
 
   <footer class="site">
@@ -160,7 +188,6 @@
       </div>
       <div class="footer-bottom">
         <span>© 2026 LABORA - Student Application Project</span>
-        <span>Powered by Node.js &amp; SQLite (encrypted) <span class="btn-icon" data-icon="heart" data-icon-size="12"></span> Made with love</span>
       </div>
     </div>
   </footer>
@@ -176,6 +203,7 @@
 
     <div class="wizard-info-box">
       <div>📍 Adding location at: <span id="wizCoords"></span></div>
+      <div id="wizAddress" class="wiz-address hidden"></div>
       <div>🌐 This location will be visible to all users worldwide</div>
     </div>
 
@@ -295,6 +323,11 @@
     </div>
 
     <div id="detailsViewBody">
+      <div id="detailsPager" class="details-pager hidden">
+        <button id="pagerPrev" class="pager-btn" aria-label="Previous place" data-icon="chevronLeft"></button>
+        <span id="pagerText"></span>
+        <button id="pagerNext" class="pager-btn" aria-label="Next place" data-icon="chevronRight"></button>
+      </div>
       <img id="detailsPhoto" class="details-photo hidden" />
       <h3 id="detailsName"></h3>
       <p id="detailsCategory" class="details-category"></p>
@@ -376,7 +409,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/js/icons.js"></script>
 <script src="/js/app.js"></script>
 </body>

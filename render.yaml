@@ -5,17 +5,13 @@ services:
     plan: free
     buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /api/locations
-#    disk:
-#      name: labora-db
-#      mountPath: /opt/render/project/src/db
-#      sizeGB: 1
+    healthCheckPath: /api/categories
     envVars:
       - key: JWT_SECRET
         generateValue: true
-      - key: ENCRYPTION_KEY
-        sync: false
       - key: ADMIN_CODE
         sync: false
-      - key: NODE_ENV
-        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: NODE_VERSION
+        value: 22.14.0

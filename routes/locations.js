@@ -1,155 +1,67 @@
 const express = require('express');
-const { db, encryptField, decryptField } = require('../db/database');
+const { q } = require('../db/database');
 const { requireAdmin } = require('../middleware/auth');
-
 const router = express.Router();
+const DIFF = ['very_easy', 'easy', 'moderate', 'hard', 'very_hard'];
+const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'Server error.' }); });
 
-const DIFFICULTIES = ['very_easy', 'easy', 'moderate', 'hard', 'very_hard'];
-const MAX_PHOTO_CHARS = 900000; // ~650KB decoded — client compresses before upload, this is a safety net
+const pub = r => ({ id: r.id, name: r.name, description: r.description || '', lat: r.lat, lng: r.lng, category: r.category_id,
+  rating: r.rating, difficulty: r.difficulty, photo: r.photo, created_at: r.created_at, updated_at: r.updated_at });
 
-function toPublic(row) {
-  return {
-    id: row.id,
-    name: decryptField(row.name_enc),
-    description: row.description_enc ? decryptField(row.description_enc) : '',
-    lat: parseFloat(decryptField(row.lat_enc)),
-    lng: parseFloat(decryptField(row.lng_enc)),
-    category: row.category_id,
-    rating: row.rating_enc ? parseInt(decryptField(row.rating_enc), 10) : null,
-    difficulty: row.difficulty_enc ? decryptField(row.difficulty_enc) : null,
-    photo: row.photo_enc ? decryptField(row.photo_enc) : null,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
+async function validate(b, partial) {
+  const e = [];
+  if (!partial || b.name !== undefined) if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120) e.push('Name is required (max 120 characters).');
+  if (!partial || b.lat !== undefined) if (typeof b.lat !== 'number' || b.lat < -90 || b.lat > 90) e.push('Latitude must be between -90 and 90.');
+  if (!partial || b.lng !== undefined) if (typeof b.lng !== 'number' || b.lng < -180 || b.lng > 180) e.push('Longitude must be between -180 and 180.');
+  if (b.description != null && String(b.description).length > 2000) e.push('Description is too long.');
+  if (b.rating != null && !(Number.isInteger(b.rating) && b.rating >= 1 && b.rating <= 5)) e.push('Rating must be 1 to 5.');
+  if (b.difficulty != null && b.difficulty !== '' && !DIFF.includes(b.difficulty)) e.push('Invalid difficulty.');
+  if (b.photo != null && b.photo !== '' && !(typeof b.photo === 'string' && /^data:image\//.test(b.photo) && b.photo.length <= 900000)) e.push('Photo must be an image under about 650 KB.');
+  if (b.category !== undefined && !(await q.get('SELECT id FROM categories WHERE id = ?', [b.category]))) e.push('Unknown category.');
+  return e;
 }
 
-function categoryExists(id) {
-  return !!db.prepare('SELECT id FROM categories WHERE id = ?').get(id);
-}
+router.get('/', wrap(async (req, res) => {
+  res.json((await q.all('SELECT * FROM locations ORDER BY created_at DESC')).map(pub));
+}));
 
-function validateInput(body, { partial = false } = {}) {
-  const errors = [];
-  if (!partial || body.name !== undefined) {
-    if (!body.name || typeof body.name !== 'string' || !body.name.trim()) errors.push('Name is required.');
-  }
-  if (!partial || body.lat !== undefined) {
-    if (typeof body.lat !== 'number' || body.lat < -90 || body.lat > 90) errors.push('lat must be a number between -90 and 90.');
-  }
-  if (!partial || body.lng !== undefined) {
-    if (typeof body.lng !== 'number' || body.lng < -180 || body.lng > 180) errors.push('lng must be a number between -180 and 180.');
-  }
-  if (body.category !== undefined && !categoryExists(body.category)) {
-    errors.push(`Unknown category "${body.category}".`);
-  }
-  if (body.rating !== undefined && body.rating !== null) {
-    if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) {
-      errors.push('rating must be a whole number between 1 and 5, or null.');
-    }
-  }
-  if (body.difficulty !== undefined && body.difficulty !== null) {
-    if (!DIFFICULTIES.includes(body.difficulty)) {
-      errors.push(`difficulty must be one of: ${DIFFICULTIES.join(', ')}, or null.`);
-    }
-  }
-  if (body.photo !== undefined && body.photo !== null) {
-    if (typeof body.photo !== 'string' || !body.photo.startsWith('data:image/')) {
-      errors.push('photo must be a data:image/... URL, or null.');
-    } else if (body.photo.length > MAX_PHOTO_CHARS) {
-      errors.push('photo is too large — please use a smaller image.');
-    }
-  }
-  return errors;
-}
+router.get('/:id', wrap(async (req, res) => {
+  const r = await q.get('SELECT * FROM locations WHERE id = ?', [req.params.id]);
+  r ? res.json(pub(r)) : res.status(404).json({ error: 'Location not found.' });
+}));
 
-// GET /api/locations — public
-router.get('/', (req, res) => {
-  const rows = db.prepare('SELECT * FROM locations ORDER BY created_at DESC').all();
-  res.json(rows.map(toPublic));
-});
+// Anyone can suggest a place (public Add mode)
+router.post('/', wrap(async (req, res) => {
+  const b = req.body || {};
+  const e = await validate(b, false);
+  if (e.length) return res.status(400).json({ error: e.join(' ') });
+  const t = q.now();
+  const [row] = await q.all(
+    'INSERT INTO locations (name,description,lat,lng,category_id,rating,difficulty,photo,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING *',
+    [b.name.trim(), (b.description || '').trim(), b.lat, b.lng, b.category || 'others', b.rating || null, b.difficulty || null, b.photo || null, t, t]);
+  res.status(201).json(pub(row));
+}));
 
-// GET /api/locations/:id
-router.get('/:id', (req, res) => {
-  const row = db.prepare('SELECT * FROM locations WHERE id = ?').get(req.params.id);
-  if (!row) return res.status(404).json({ error: 'Location not found.' });
-  res.json(toPublic(row));
-});
+router.put('/:id', requireAdmin, wrap(async (req, res) => {
+  const cur = await q.get('SELECT * FROM locations WHERE id = ?', [req.params.id]);
+  if (!cur) return res.status(404).json({ error: 'Location not found.' });
+  const b = req.body || {};
+  const e = await validate(b, true);
+  if (e.length) return res.status(400).json({ error: e.join(' ') });
+  const has = k => b[k] !== undefined;
+  const [row] = await q.all(
+    'UPDATE locations SET name=?, description=?, lat=?, lng=?, category_id=?, rating=?, difficulty=?, photo=?, updated_at=? WHERE id=? RETURNING *',
+    [has('name') ? b.name.trim() : cur.name, has('description') ? String(b.description).trim() : cur.description,
+     has('lat') ? b.lat : cur.lat, has('lng') ? b.lng : cur.lng, has('category') ? b.category : cur.category_id,
+     has('rating') ? b.rating || null : cur.rating, has('difficulty') ? b.difficulty || null : cur.difficulty,
+     has('photo') ? b.photo || null : cur.photo, q.now(), req.params.id]);
+  res.json(pub(row));
+}));
 
-// POST /api/locations — public: anyone can contribute a pin. rating,
-// difficulty, and photo are all optional and can be set by the creator.
-router.post('/', (req, res) => {
-  const errors = validateInput(req.body);
-  if (errors.length) return res.status(400).json({ error: errors.join(' ') });
-
-  const { name, description = '', category = 'others', lat, lng, rating = null, difficulty = null, photo = null } = req.body;
-
-  const info = db.prepare(`
-    INSERT INTO locations (name_enc, description_enc, lat_enc, lng_enc, category_id, rating_enc, difficulty_enc, photo_enc)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    encryptField(name.trim()),
-    description.trim() ? encryptField(description.trim()) : null,
-    encryptField(lat),
-    encryptField(lng),
-    category,
-    rating !== null ? encryptField(rating) : null,
-    difficulty !== null ? encryptField(difficulty) : null,
-    photo !== null ? encryptField(photo) : null
-  );
-
-  const created = db.prepare('SELECT * FROM locations WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json(toPublic(created));
-});
-
-// PUT /api/locations/:id — admin only. Supports partial updates so a single
-// field can be changed without resending the whole location.
-router.put('/:id', requireAdmin, (req, res) => {
-  const existing = db.prepare('SELECT * FROM locations WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Location not found.' });
-
-  const errors = validateInput(req.body, { partial: true });
-  if (errors.length) return res.status(400).json({ error: errors.join(' ') });
-
-  const current = toPublic(existing);
-  const merged = {
-    name: req.body.name !== undefined ? req.body.name.trim() : current.name,
-    description: req.body.description !== undefined ? req.body.description.trim() : current.description,
-    category: req.body.category !== undefined ? req.body.category : current.category,
-    lat: req.body.lat !== undefined ? req.body.lat : current.lat,
-    lng: req.body.lng !== undefined ? req.body.lng : current.lng,
-    rating: req.body.rating !== undefined ? req.body.rating : current.rating,
-    difficulty: req.body.difficulty !== undefined ? req.body.difficulty : current.difficulty,
-    photo: req.body.photo !== undefined ? req.body.photo : current.photo,
-  };
-
-  db.prepare(`
-    UPDATE locations
-    SET name_enc = ?, description_enc = ?, lat_enc = ?, lng_enc = ?, category_id = ?,
-        rating_enc = ?, difficulty_enc = ?, photo_enc = ?, updated_at = datetime('now')
-    WHERE id = ?
-  `).run(
-    encryptField(merged.name),
-    merged.description ? encryptField(merged.description) : null,
-    encryptField(merged.lat),
-    encryptField(merged.lng),
-    merged.category,
-    merged.rating !== null && merged.rating !== undefined ? encryptField(merged.rating) : null,
-    merged.difficulty ? encryptField(merged.difficulty) : null,
-    merged.photo ? encryptField(merged.photo) : null,
-    req.params.id
-  );
-
-  const updated = db.prepare('SELECT * FROM locations WHERE id = ?').get(req.params.id);
-  res.json(toPublic(updated));
-});
-
-// DELETE /api/locations/:id — admin only
-router.delete('/:id', requireAdmin, (req, res) => {
-  const existing = db.prepare('SELECT * FROM locations WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Location not found.' });
-
-  db.prepare('DELETE FROM comments WHERE location_id = ?').run(req.params.id);
-  db.prepare('DELETE FROM locations WHERE id = ?').run(req.params.id);
+router.delete('/:id', requireAdmin, wrap(async (req, res) => {
+  if (!(await q.get('SELECT id FROM locations WHERE id = ?', [req.params.id]))) return res.status(404).json({ error: 'Location not found.' });
+  await q.run('DELETE FROM comments WHERE location_id = ?', [req.params.id]);
+  await q.run('DELETE FROM locations WHERE id = ?', [req.params.id]);
   res.json({ success: true });
-});
-
+}));
 module.exports = router;

@@ -1,124 +1,101 @@
-const { DatabaseSync } = require('node:sqlite');
-const bcrypt = require('bcryptjs');
+// One tiny async wrapper over two databases:
+//  - PostgreSQL when DATABASE_URL is set (used on the free host, data survives restarts)
+//  - SQLite file (node:sqlite) when it is not (zero-setup local development)
 const path = require('path');
-const { encryptField, decryptField } = require('./crypto');
+const bcrypt = require('bcryptjs');
 
-const rawDb = new DatabaseSync(path.join(__dirname, 'labora.db'));
-rawDb.exec('PRAGMA journal_mode = WAL;');
+const usePg = !!process.env.DATABASE_URL;
+let run; // (sql, params) -> rows[]
 
-// ---------- Schema ----------
-// name/description/lat/lng are stored ENCRYPTED (AES-256-GCM) — see db/crypto.js.
-// Admin credentials are stored HASHED (bcrypt), not encrypted: hashing is the
-// correct, industry-standard approach for passwords because it's one-way —
-// even the server itself never needs (or is able) to recover the plaintext.
-rawDb.exec(`
-  CREATE TABLE IF NOT EXISTS categories (
-    id TEXT PRIMARY KEY,
-    label_enc TEXT NOT NULL,
-    icon TEXT NOT NULL,
-    color TEXT NOT NULL,
-    sort_order INTEGER DEFAULT 0,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
+if (usePg) {
+  const { Pool } = require('pg');
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
+    max: 5,
+  });
+  run = async (sql, params = []) => {
+    let i = 0;
+    const text = sql.replace(/\?/g, () => `$${++i}`);
+    return (await pool.query(text, params)).rows;
+  };
+} else {
+  const { DatabaseSync } = require('node:sqlite');
+  const file = process.env.SQLITE_PATH || path.join(__dirname, 'labora.db');
+  const sqlite = new DatabaseSync(file);
+  sqlite.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  run = async (sql, params = []) => {
+    const st = sqlite.prepare(sql);
+    return /^\s*select|\breturning\b/i.test(sql) ? st.all(...params) : (st.run(...params), []);
+  };
+}
 
-  CREATE TABLE IF NOT EXISTS locations (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name_enc TEXT NOT NULL,
-    description_enc TEXT,
-    lat_enc TEXT NOT NULL,
-    lng_enc TEXT NOT NULL,
-    category_id TEXT NOT NULL REFERENCES categories(id),
-    rating_enc TEXT,
-    difficulty_enc TEXT,
-    photo_enc TEXT,
-    created_at TEXT DEFAULT (datetime('now')),
-    updated_at TEXT DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS comments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    location_id INTEGER NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
-    name_enc TEXT NOT NULL,
-    comment_enc TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS admins (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code_hash TEXT NOT NULL,
-    created_at TEXT DEFAULT (datetime('now'))
-  );
-`);
-
-const db = {
-  prepare(sql) {
-    const stmt = rawDb.prepare(sql);
-    return {
-      run: (...args) => stmt.run(...args),
-      get: (...args) => stmt.get(...args),
-      all: (...args) => stmt.all(...args),
-    };
-  },
-  exec(sql) {
-    return rawDb.exec(sql);
-  },
+const q = {
+  all: (sql, p) => run(sql, p),
+  get: async (sql, p) => (await run(sql, p))[0],
+  run: (sql, p) => run(sql, p),
+  now: () => new Date().toISOString(),
 };
 
-// ---------- Seed default admin code (only if none exists) ----------
-const adminCount = db.prepare('SELECT COUNT(*) AS c FROM admins').get().c;
-if (adminCount === 0) {
-  const defaultCode = process.env.ADMIN_CODE || 'changeme123';
-  const hash = bcrypt.hashSync(defaultCode, 10);
-  db.prepare('INSERT INTO admins (code_hash) VALUES (?)').run(hash);
-  console.log(`Seeded default admin code -> "${defaultCode}"`);
-  console.log('IMPORTANT: change this in your .env before first run, or via the admin panel after logging in.');
-}
+const ID = usePg ? 'SERIAL PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
 
-// ---------- Seed default categories (only if table is empty) ----------
-const catCount = db.prepare('SELECT COUNT(*) AS c FROM categories').get().c;
-if (catCount === 0) {
-  const seedCat = db.prepare(`
-    INSERT INTO categories (id, label_enc, icon, color, sort_order)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  const defaults = [
-    { id: 'sports', label: 'Sports', icon: 'ball',    color: '#3B82F6', order: 1 },
-    { id: 'water',  label: 'Water',  icon: 'droplet', color: '#0EA5E9', order: 2 },
-    { id: 'views',  label: 'Views',  icon: 'image',   color: '#22D3EE', order: 3 },
-    { id: 'music',  label: 'Music',  icon: 'music',   color: '#8B5CF6', order: 4 },
-    { id: 'food',   label: 'Food',   icon: 'food',    color: '#F43F5E', order: 5 },
-    { id: 'others', label: 'Others', icon: 'pin',     color: '#EC4899', order: 6 },
-  ];
-  for (const c of defaults) {
-    seedCat.run(c.id, encryptField(c.label), c.icon, c.color, c.order);
+async function init() {
+  // Databases created by the old (encrypted) version have different columns. They only held
+  // test data, so they are reset to the new layout instead of showing blank names.
+  if (!usePg) {
+    const old = await run("SELECT name FROM pragma_table_info('categories') WHERE name = 'label_enc'");
+    if (old.length) {
+      console.log('Old database layout found - resetting categories, locations and comments.');
+      await run('DROP TABLE IF EXISTS comments'); await run('DROP TABLE IF EXISTS locations'); await run('DROP TABLE IF EXISTS categories');
+    }
+  }
+  await run(`CREATE TABLE IF NOT EXISTS categories (
+    id TEXT PRIMARY KEY, label TEXT NOT NULL, icon TEXT NOT NULL, color TEXT NOT NULL,
+    sort_order INTEGER DEFAULT 0, created_at TEXT)`);
+  await run(`CREATE TABLE IF NOT EXISTS locations (
+    id ${ID}, name TEXT NOT NULL, description TEXT DEFAULT '', lat DOUBLE PRECISION NOT NULL, lng DOUBLE PRECISION NOT NULL,
+    category_id TEXT NOT NULL, rating INTEGER, difficulty TEXT, photo TEXT, created_at TEXT, updated_at TEXT)`);
+  await run(`CREATE TABLE IF NOT EXISTS comments (
+    id ${ID}, location_id INTEGER NOT NULL, name TEXT NOT NULL, comment TEXT NOT NULL, created_at TEXT)`);
+  await run(`CREATE TABLE IF NOT EXISTS admins (id ${ID}, code_hash TEXT NOT NULL)`);
+
+  // The ADMIN_CODE environment variable is the single source of truth for the admin password.
+  // Change it in Render (Environment tab) and restart: the new code takes effect on boot.
+  const code = process.env.ADMIN_CODE || 'changeme123';
+  const admin = await q.get('SELECT * FROM admins ORDER BY id LIMIT 1');
+  if (!admin) {
+    await run('INSERT INTO admins (code_hash) VALUES (?)', [bcrypt.hashSync(code, 10)]);
+    console.log('Admin account created from ADMIN_CODE.');
+  } else if (!bcrypt.compareSync(code, admin.code_hash)) {
+    await run('UPDATE admins SET code_hash = ? WHERE id = ?', [bcrypt.hashSync(code, 10), admin.id]);
+    console.log('Admin code updated from ADMIN_CODE.');
+  }
+
+  if (!(await q.get('SELECT id FROM categories'))) {
+    const cats = [
+      ['sports', 'Sports', 'ball', '#3B82F6'], ['water', 'Water', 'droplet', '#0EA5E9'],
+      ['views', 'Views', 'image', '#22D3EE'], ['music', 'Music', 'music', '#8B5CF6'],
+      ['food', 'Food', 'food', '#F43F5E'], ['others', 'Others', 'pin', '#EC4899'],
+    ];
+    for (let i = 0; i < cats.length; i++) {
+      const [id, label, icon, color] = cats[i];
+      await run('INSERT INTO categories (id,label,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?)', [id, label, icon, color, i + 1, q.now()]);
+    }
+  }
+
+  if (!(await q.get('SELECT id FROM locations'))) {
+    const ex = [
+      ['Dresden Frauenkirche', 'Iconic rebuilt baroque church in the heart of Dresden.', 'views', 51.0509, 13.7442],
+      ['Bastei Bridge', 'Dramatic sandstone rock formations with a stone bridge, Saxon Switzerland.', 'views', 50.9721, 14.0973],
+      ['Chomutov Castle', 'Historic castle grounds on the Czech side of the border.', 'others', 50.4606, 13.4178],
+      ['Ore Mountains Trail', 'Popular hiking and biking route along the border ridge.', 'sports', 50.65, 13.1667],
+      ['Chomutov Zoo Cafe', 'Local snacks and coffee near the zoo entrance.', 'food', 50.455, 13.41],
+    ];
+    for (const [name, d, c, lat, lng] of ex) {
+      const t = q.now();
+      await run('INSERT INTO locations (name,description,lat,lng,category_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', [name, d, lat, lng, c, t, t]);
+    }
   }
 }
 
-// ---------- Seed example locations (only if table is empty) ----------
-const locCount = db.prepare('SELECT COUNT(*) AS c FROM locations').get().c;
-if (locCount === 0) {
-  const seedLoc = db.prepare(`
-    INSERT INTO locations (name_enc, description_enc, lat_enc, lng_enc, category_id, rating_enc, difficulty_enc)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `);
-  const examples = [
-    { name: 'Dresden Frauenkirche', description: 'Iconic rebuilt baroque church in the heart of Dresden.', category: 'views', lat: 51.0509, lng: 13.7442, rating: 5, difficulty: 'very_easy' },
-    { name: 'Bastei Bridge', description: 'Dramatic sandstone rock formations with a stone bridge, Saxon Switzerland.', category: 'water', lat: 50.9721, lng: 14.0973, rating: 4, difficulty: 'moderate' },
-    { name: 'Chomutov Castle', description: 'Historic castle grounds on the Czech side of the border.', category: 'others', lat: 50.4606, lng: 13.4178, rating: null, difficulty: null },
-    { name: 'Ore Mountains Trail', description: 'Popular hiking and biking route along the border ridge.', category: 'sports', lat: 50.6500, lng: 13.1667, rating: 4, difficulty: 'hard' },
-    { name: 'Chomutov Zoo Cafe', description: 'Local snacks and coffee near the zoo entrance.', category: 'food', lat: 50.4550, lng: 13.4100, rating: 3, difficulty: 'very_easy' },
-  ];
-  for (const r of examples) {
-    seedLoc.run(
-      encryptField(r.name),
-      encryptField(r.description),
-      encryptField(r.lat),
-      encryptField(r.lng),
-      r.category,
-      r.rating !== null ? encryptField(r.rating) : null,
-      r.difficulty !== null ? encryptField(r.difficulty) : null
-    );
-  }
-}
-
-module.exports = { db, encryptField, decryptField };
+module.exports = { q, init, usePg };

@@ -48,3 +48,10 @@ function hydrateIcons(root = document) {
     el.innerHTML = iconSvg(name, size);
   });
 }
+
+Object.assign(ICONS, {
+  play: '<polygon points="7 4 19 12 7 20 7 4"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+  chevronLeft: '<polyline points="15 5 8 12 15 19"/>',
+  route: '<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6"/>',
+});

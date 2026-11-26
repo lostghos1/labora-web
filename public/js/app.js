@@ -13,19 +13,19 @@ const SELECT_ZOOM = 16;
 
 const COPY = {
   en:{ view:"View", add:"Add", admin:"Admin",
-       viewSub:"Discover places", adminSub:"Manage content",
+       viewSub:"Discover places", heroTitle:"Discover amazing places", adminSub:"Manage content",
        viewDesc:"Browse and explore amazing locations shared by the community",
-       categories:"Categories", mapHint:"Click anywhere on the map to add a new location",
+       categories:"Categories", mapHint:"Click the map or search an address to place a pin", addrPh:"Search an address or place…", tour:"Take a tour", stopTour:"Stop tour", showOnly:"Show only these on the map", showingOnly:"Showing only these · Show all", noPlaces:"No places here yet.", ofN:"of", places:"places", addrSaved:"Saved places", addrAddr:"Addresses", addrNone:"No results. Try a street and city.", locate:"Show my location",
        locations:"locations", location:"location", search:"Search locations…", clearFilter:"Clear Filter" },
   cs:{ view:"Zobrazit", add:"Přidat", admin:"Správa",
-       viewSub:"Objevte místa", adminSub:"Spravovat obsah",
+       viewSub:"Objevte místa", heroTitle:"Objevte úžasná místa", adminSub:"Spravovat obsah",
        viewDesc:"Procházejte a objevujte úžasná místa sdílená komunitou",
-       categories:"Kategorie", mapHint:"Klikněte na mapu pro přidání nového místa",
+       categories:"Kategorie", mapHint:"Klikněte na mapu nebo vyhledejte adresu", addrPh:"Hledat adresu nebo místo…", tour:"Projít místa", stopTour:"Zastavit", showOnly:"Zobrazit na mapě jen tyto", showingOnly:"Zobrazeno jen tyto · Zobrazit vše", noPlaces:"Zatím tu nejsou žádná místa.", ofN:"z", places:"míst", addrSaved:"Uložená místa", addrAddr:"Adresy", addrNone:"Nic nenalezeno. Zkuste ulici a město.", locate:"Zobrazit mou polohu",
        locations:"míst", location:"místo", search:"Hledat místa…", clearFilter:"Zrušit filtr" },
   de:{ view:"Ansicht", add:"Hinzufügen", admin:"Verwaltung",
-       viewSub:"Orte entdecken", adminSub:"Inhalte verwalten",
+       viewSub:"Orte entdecken", heroTitle:"Entdecken Sie großartige Orte", adminSub:"Inhalte verwalten",
        viewDesc:"Durchstöbern Sie großartige Orte aus der Community",
-       categories:"Kategorien", mapHint:"Klicken Sie auf die Karte, um einen Ort hinzuzufügen",
+       categories:"Kategorien", mapHint:"Auf die Karte klicken oder Adresse suchen", addrPh:"Adresse oder Ort suchen…", tour:"Tour starten", stopTour:"Tour beenden", showOnly:"Nur diese auf der Karte zeigen", showingOnly:"Nur diese sichtbar · Alle zeigen", noPlaces:"Noch keine Orte hier.", ofN:"von", places:"Orte", addrSaved:"Gespeicherte Orte", addrAddr:"Adressen", addrNone:"Keine Treffer. Versuchen Sie Straße und Stadt.", locate:"Meinen Standort zeigen",
        locations:"Orte", location:"Ort", search:"Orte suchen…", clearFilter:"Filter löschen" }
 };
 
@@ -59,23 +59,29 @@ themeToggleEl.addEventListener('change', () => {
   theme = themeToggleEl.checked ? 'light' : 'dark';
   localStorage.setItem('labora_theme', theme);
   applyTheme();
+  if (typeof setTiles === 'function') setTiles();
 });
 applyTheme();
 
 // ===================== Map setup =====================
-const map = L.map('map', { zoomControl: true }).setView([50.75, 13.5], 9);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-}).addTo(map);
+const map = L.map('map', { zoomControl: true }).setView([50.7, 13.5], 7);
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+let tileLayer = null;
+// Free OpenStreetMap tiles need no key. Dark mode darkens them with a CSS filter (see .osm-tiles).
+function setTiles() {
+  if (tileLayer) return;
+  tileLayer = L.tileLayer(TILE_URL, { maxZoom: 19, className: 'osm-tiles', attribution: TILE_ATTR }).addTo(map);
+}
+setTiles();
 
 function pinIcon(color, iconKey) {
   const inner = ICONS[iconKey] || ICONS.pin;
   return L.divIcon({
-    className: 'leaflet-div-icon',
-    html: `<div style="position:relative;width:32px;height:42px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));">
+    className: 'leaflet-div-icon pin-drop',
+    html: `<div class="pin" style="position:relative;width:32px;height:42px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45));">
       <svg width="32" height="42" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg">
-        <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 25 15 25s15-14.5 15-25C30 6.7 23.3 0 15 0z" fill="${color}"/>
+        <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 15 25 15 25s15-14.5 15-25C30 6.7 23.3 0 15 0z" fill="${color}" stroke="#fff" stroke-width="1.6"/>
       </svg>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;top:6px;left:9px;">${inner}</svg>
     </div>`,
@@ -86,8 +92,16 @@ function pinIcon(color, iconKey) {
 
 map.on('click', (e) => {
   if (mode !== 'add') return;
+  if (wizardLatLng) { relocateWizard(e.latlng); return; }   // wizard already open: just move the pin
   openWizard(e.latlng);
 });
+function relocateWizard(latlng) {
+  wizardLatLng = latlng;
+  showSearchPin(latlng.lat, latlng.lng, '');
+  document.getElementById('wizCoords').textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
+  setWizardAddress('');
+  reverseGeocode(latlng).then(a => { if (a && wizardLatLng === latlng) setWizardAddress(a); });
+}
 
 // ===================== API helpers =====================
 async function api(path, opts = {}) {
@@ -125,22 +139,156 @@ function renderCategoryLists() {
   renderAdminCategoryList();
 }
 
+var expandedCatView = null;
+var viewRoute = null;
+
+function sortedByAge(list) { return [...list].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || x.id - y.id); }
+
 function renderViewCategoryList() {
   const el = document.getElementById('categoryListView');
+  const t = COPY[lang];
   el.innerHTML = '';
-  categories.forEach(cat => {
-    const row = document.createElement('div');
-    row.className = 'cat-row' + (activeFilters.has(cat.id) ? ' filter-active' : '');
-    row.innerHTML = `
-      <span class="cat-icon-badge" style="background:${activeFilters.has(cat.id) ? 'rgba(255,255,255,.2)' : cat.color + '33'};color:${activeFilters.has(cat.id) ? '#fff' : cat.color};">${iconSvg(cat.icon, 15)}</span>
-      <span class="cat-name">${escapeHtml(cat.label)}</span>
-      <span class="cat-count">${cat.count}</span>
-    `;
-    row.addEventListener('click', () => toggleFilter(cat.id));
-    el.appendChild(row);
+  categories.forEach((cat, idx) => {
+    const n = locations.filter(l => l.category === cat.id).length;
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'cat-card' + (expandedCatView === cat.id ? ' open' : '') + (activeFilters.has(cat.id) ? ' filtered' : '');
+    card.dataset.cat = cat.id;
+    card.setAttribute('aria-expanded', expandedCatView === cat.id);
+    card.style.setProperty('--i', idx);
+    card.style.setProperty('--cat', cat.color);
+    card.innerHTML = `<span class="cat-card-ico">${iconSvg(cat.icon, 18)}</span><span class="cat-card-name">${escapeHtml(cat.label)}</span><span class="cat-card-count">${n}</span>`;
+    card.addEventListener('click', () => setExpandedCatView(expandedCatView === cat.id ? null : cat.id));
+    el.appendChild(card);
   });
   document.getElementById('clearFiltersBtn').classList.toggle('hidden', activeFilters.size === 0);
+  renderCascade();
+  updateBannerStats();
+  drawRoute();
 }
+
+function updateBannerStats() {
+  const t = COPY[lang];
+  document.getElementById('statPlaces').textContent = locations.length;
+  document.getElementById('statCats').textContent = categories.length;
+  document.getElementById('statPlacesLabel').textContent = t.places;
+  document.getElementById('statCatsLabel').textContent = t.categories.toLowerCase();
+}
+
+// the places of the open category cascade out below the category row as cards
+function renderCascade() {
+  const box = document.getElementById('catCascade');
+  const t = COPY[lang];
+  const cat = expandedCatView && categories.find(c => c.id === expandedCatView);
+  if (!cat) { box.classList.remove('open'); return; }
+  const locs = sortedByAge(locations.filter(l => l.category === cat.id));
+  const filtered = activeFilters.has(cat.id);
+  box.style.setProperty('--cat', cat.color);
+  box.innerHTML = `<div class="cascade-inner">
+    <div class="cascade-head">
+      <span class="cascade-title"><span class="cat-card-ico">${iconSvg(cat.icon, 16)}</span>${escapeHtml(cat.label)}<small>${locs.length} ${t.places}</small></span>
+      <span class="cascade-actions">
+        ${locs.length ? `<button class="cat-filter-btn${filtered ? ' on' : ''}" id="cascadeFilter">${filtered ? t.showingOnly : t.showOnly}</button>` : ''}
+        <button class="x-btn" id="cascadeClose" aria-label="Close">${iconSvg('x', 16)}</button>
+      </span>
+    </div>
+    <div class="cascade-row">
+      ${locs.length ? locs.map((l, n) => `
+        <button class="place-card" data-id="${l.id}" style="--n:${n}">
+          <span class="place-media"${l.photo ? ` style="background-image:url('${l.photo.replace(/'/g, '%27')}')"` : ''}>
+            ${l.photo ? '' : `<span class="place-fallback">${iconSvg(cat.icon, 30)}</span>`}
+            <span class="place-num">${n + 1}</span>
+            ${l.rating ? `<span class="place-rate">${l.rating}${iconSvg('star', 11)}</span>` : ''}
+          </span>
+          <span class="place-name">${escapeHtml(l.name)}</span>
+          <span class="place-desc">${escapeHtml((l.description || '').slice(0, 70))}</span>
+        </button>`).join('') : `<div class="empty-note">${t.noPlaces}</div>`}
+    </div>
+  </div>`;
+  box.classList.add('open');
+  box.querySelector('#cascadeClose').addEventListener('click', () => setExpandedCatView(null));
+  const fb = box.querySelector('#cascadeFilter');
+  if (fb) fb.addEventListener('click', () => toggleFilter(cat.id));
+  box.querySelectorAll('.place-card').forEach(card => card.addEventListener('click', () => {
+    stopTour();
+    const loc = locations.find(l => l.id === +card.dataset.id);
+    if (!loc) return;
+    flyToPlace(loc.lat, loc.lng, SELECT_ZOOM);
+    openDetailsPanel(loc.id);
+  }));
+}
+
+function setExpandedCatView(id) {
+  expandedCatView = id;
+  document.querySelectorAll('#categoryListView .cat-card').forEach(b => {
+    const on = b.dataset.cat === id;
+    b.classList.toggle('open', on);
+    b.setAttribute('aria-expanded', on);
+  });
+  renderCascade();
+  drawRoute();
+  if (id) {
+    const pts = locations.filter(l => l.category === id).map(l => [l.lat, l.lng]);
+    if (pts.length === 1) flyToPlace(pts[0][0], pts[0][1], 14);
+    else if (pts.length > 1) flyToBoundsOffset(pts);
+  }
+}
+
+// a dashed, softly moving line that links the places of the open category in the order they were added
+function drawRoute() {
+  if (viewRoute) { map.removeLayer(viewRoute); viewRoute = null; }
+  if (mode !== 'view' || !expandedCatView) return;
+  const pts = sortedByAge(locations.filter(l => l.category === expandedCatView)).map(l => [l.lat, l.lng]);
+  if (pts.length < 2) return;
+  viewRoute = L.polyline(pts, { className: 'route-line', weight: 3, dashArray: '2 11', lineCap: 'round', interactive: false, color: '#2F6FED' }).addTo(map);
+}
+
+// ---------- camera helpers: smooth flights, aware of the side panel ----------
+function panelOffsetPx() {
+  return window.innerWidth > 860 ? { x: 200, y: 0 } : { x: 0, y: Math.round(window.innerHeight * 0.2) };
+}
+function flyToPlace(lat, lng, zoom) {
+  const z = Math.max(map.getZoom() > zoom ? map.getZoom() : zoom, zoom);
+  const o = panelOffsetPx();
+  const target = map.unproject(map.project([lat, lng], z).add([o.x, o.y]), z);
+  map.flyTo(target, z, { duration: 1.15, easeLinearity: 0.22 });
+}
+function flyToBoundsOffset(pts) {
+  const o = panelOffsetPx();
+  map.flyToBounds(L.latLngBounds(pts), { paddingTopLeft: [60, 60], paddingBottomRight: [60 + (o.x ? 0 : 0), 60], maxZoom: 15, duration: 1.3, easeLinearity: 0.22 });
+}
+
+// ---------- guided tour ----------
+var tourTimer = null, tourIndex = 0;
+function tourList() {
+  const order = categories.map(c => c.id);
+  return getVisibleLocations().slice().sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category) || String(a.created_at).localeCompare(String(b.created_at)));
+}
+function setTourLabel() {
+  const on = tourTimer !== null;
+  document.getElementById('tourLabel').textContent = on ? COPY[lang].stopTour : COPY[lang].tour;
+  const ic = document.querySelector('#tourBtn .btn-icon');
+  ic.innerHTML = iconSvg(on ? 'stop' : 'route', 16);
+  document.getElementById('tourBtn').classList.toggle('on', on);
+  if (!on) document.getElementById('tourBtn').classList.remove('tick');
+}
+function tourStep() {
+  const list = tourList();
+  if (!list.length) return stopTour();
+  const loc = list[tourIndex % list.length];
+  tourIndex++;
+  flyToPlace(loc.lat, loc.lng, 14);
+  openDetailsPanel(loc.id);
+  const tb = document.getElementById('tourBtn'); tb.classList.remove('tick'); void tb.offsetWidth; tb.classList.add('tick');
+  tourTimer = setTimeout(tourStep, 6000);
+}
+function startTour() { stopTour(true); tourIndex = 0; tourTimer = setTimeout(() => {}, 0); setTourLabel(); tourStep(); }
+function stopTour(silent) {
+  if (tourTimer !== null) { clearTimeout(tourTimer); tourTimer = null; }
+  if (!silent) setTourLabel();
+}
+document.getElementById('tourBtn').addEventListener('click', () => { tourTimer !== null ? stopTour() : startTour(); });
+map.on('dragstart', () => stopTour());
 
 function renderAdminCategoryList() {
   const el = document.getElementById('categoryListAdmin');
@@ -190,7 +338,7 @@ function renderAdminCategoryList() {
             <button class="del" title="Delete">${iconSvg('trash', 13)}</button>
           </span>`;
         row.querySelector('.name').addEventListener('click', () => {
-          map.setView([loc.lat, loc.lng], SELECT_ZOOM, { animate: true });
+          flyToPlace(loc.lat, loc.lng, SELECT_ZOOM);
           openDetailsPanel(loc.id);
         });
         row.querySelector('.edit').addEventListener('click', (e) => { e.stopPropagation(); openDetailsPanel(loc.id, true); });
@@ -213,6 +361,8 @@ function toggleFilter(catId) {
   renderViewCategoryList();
   renderMarkers();
   updateStatusCluster();
+  const pts = locations.filter(l => activeFilters.size === 0 || activeFilters.has(l.category)).map(l => [l.lat, l.lng]);
+  if (pts.length > 1) flyToBoundsOffset(pts);
 }
 document.getElementById('clearFiltersBtn').addEventListener('click', () => {
   activeFilters.clear();
@@ -280,8 +430,10 @@ function renderMarkers() {
   getVisibleLocations().forEach(loc => {
     const cat = categoryById(loc.category);
     const marker = L.marker([loc.lat, loc.lng], { icon: pinIcon(cat.color, cat.icon) }).addTo(map);
+    marker.bindTooltip(escapeHtml(loc.name), { direction: 'top', offset: [0, -40], className: 'pin-tip', opacity: 1 });
     marker.on('click', () => {
-      map.setView([loc.lat, loc.lng], Math.max(map.getZoom(), SELECT_ZOOM), { animate: true });
+      stopTour();
+      flyToPlace(loc.lat, loc.lng, SELECT_ZOOM);
       openDetailsPanel(loc.id);
     });
     markers[loc.id] = marker;
@@ -310,18 +462,25 @@ function setMode(next) {
     return;
   }
   mode = next;
+  document.body.dataset.mode = mode;
+  if (typeof stopTour === 'function') stopTour();
+  if (typeof clearSearchPin === 'function') clearSearchPin();
   document.getElementById('viewModeBtn').classList.toggle('active', mode === 'view');
   document.getElementById('addModeBtn').classList.toggle('active', mode === 'add');
   document.getElementById('adminModeBtn').classList.toggle('active', mode === 'admin');
   document.getElementById('sidebarView').classList.toggle('hidden', mode !== 'view');
+  document.getElementById('mapWrap').parentElement.dataset.mode = mode;
   document.getElementById('sidebarAdmin').classList.toggle('hidden', mode !== 'admin');
-  document.getElementById('mainLayout').classList.toggle('full-map', mode === 'add');
+  document.getElementById('mainLayout').classList.toggle('full-map', mode !== 'admin');
   [document.getElementById('sidebarView'), document.getElementById('sidebarAdmin')]
     .forEach(el => el.classList.remove('collapsed'));
   document.getElementById('sidebarToggle').classList.remove('open');
   document.getElementById('mapHint').classList.toggle('hidden', mode !== 'add');
-  document.getElementById('mapWrap').style.cursor = mode === 'add' ? 'crosshair' : '';
+  document.getElementById('sidebarToggle').classList.toggle('hidden', mode !== 'admin');
+  if (mode !== 'add' && !document.getElementById('addWizardOverlay').classList.contains('hidden')) closeWizard();
+  document.getElementById('mapWrap').classList.toggle('add-cursor', mode === 'add');
   renderMarkers();
+  if (typeof drawRoute === 'function') drawRoute();
   updateStatusCluster();
 }
 document.getElementById('viewModeBtn').addEventListener('click', () => setMode('view'));
@@ -347,14 +506,19 @@ function setLang(code) {
   document.querySelector('#addModeBtn').lastChild.textContent = t.add;
   document.querySelector('#adminModeBtn').lastChild.textContent = t.admin;
   document.querySelector('#mapHint').lastChild.textContent = ' ' + t.mapHint;
+  document.getElementById('addrInput').placeholder = t.addrPh;
+  document.getElementById('addrInput').setAttribute('aria-label', t.addrPh);
+  document.getElementById('locateBtn').title = t.locate;
+  if (typeof setTourLabel === 'function') { setTourLabel(); renderViewCategoryList(); }
 
-  document.querySelector('#sidebarView h2').textContent = t.view;
+  document.querySelector('#sidebarView h2').textContent = t.heroTitle;
   document.querySelector('#sidebarView .sidebar-sub').textContent = t.viewSub;
   document.querySelector('#sidebarView .sidebar-desc').textContent = t.viewDesc;
   document.querySelector('#sidebarAdmin h2').textContent = t.admin;
   document.querySelector('#sidebarAdmin .sidebar-sub').textContent = t.adminSub;
 
   document.querySelectorAll('.cat-heading').forEach(el => { el.textContent = t.categories; });
+  if (typeof updateBannerStats === 'function') updateBannerStats();
   document.getElementById('searchInputView').placeholder = t.search;
   document.getElementById('searchInputAdmin').placeholder = t.search;
   document.querySelector('#clearFiltersBtn').lastChild.textContent = t.clearFilter;
@@ -489,7 +653,7 @@ function compressImage(file, maxDim = 800, quality = 0.72) {
 // ===================== Add New Location — wizard ====================
 const addWizardOverlay = document.getElementById('addWizardOverlay');
 
-function openWizard(latlng) {
+function openWizard(latlng, address) {
   wizardLatLng = latlng;
   wizardStep = 1;
   wizardPhotoData = null;
@@ -505,11 +669,16 @@ function openWizard(latlng) {
   document.getElementById('wizPhotoInput').value = '';
   document.getElementById('wizPhotoPreviewWrap').classList.add('hidden');
   document.getElementById('wizCoords').textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
+  setWizardAddress(address || '');
+  if (!address) reverseGeocode(latlng).then(a => { if (a && wizardLatLng === latlng) setWizardAddress(a); });
 
   showWizardStep(1);
   addWizardOverlay.classList.remove('hidden');
+  if (typeof showSearchPin === 'function') showSearchPin(latlng.lat, latlng.lng, '');
+  setTimeout(() => map.panInside([latlng.lat, latlng.lng], { paddingTopLeft: [60, 60], paddingBottomRight: [window.innerWidth > 860 ? 500 : 60, window.innerWidth > 860 ? 60 : Math.round(window.innerHeight * 0.55)] }), address ? 1400 : 60);
 }
 function closeWizard() {
+  if (typeof clearSearchPin === 'function') clearSearchPin();
   addWizardOverlay.classList.add('hidden');
   wizardLatLng = null;
 }
@@ -721,11 +890,16 @@ async function openDetailsPanel(id, startInEdit = false) {
   document.getElementById('detailsViewBody').classList.remove('hidden');
   document.getElementById('detailsEditBody').classList.add('hidden');
   detailsOverlay.classList.remove('hidden');
+  markSelected(id);
+  renderPager(id);
+  const vb = document.getElementById('detailsViewBody'); vb.classList.remove('flash'); void vb.offsetWidth; vb.classList.add('flash');
 
   if (startInEdit && adminToken) openEditBody(loc);
 }
 document.getElementById('detailsCloseBtn').addEventListener('click', () => {
+  stopTour();
   detailsOverlay.classList.add('hidden');
+  markSelected(null);
   currentDetailsId = null;
 });
 document.getElementById('detailsDeleteBtn').addEventListener('click', async () => {
@@ -883,3 +1057,188 @@ if (adminToken) {
     sessionStorage.removeItem('labora_admin_token');
   });
 }
+
+
+
+// ===================== Address search (above the map) =====================
+// Free geocoding by Photon (OpenStreetMap data). Results bias toward Saxony / Czechia.
+const addrInput = document.getElementById('addrInput');
+const addrResults = document.getElementById('addrResults');
+const addrClear = document.getElementById('addrClear');
+var addrTimer = null, addrSeq = 0, searchPin = null, addrItems = [], addrActive = -1;
+
+function setWizardAddress(text) {
+  const el = document.getElementById('wizAddress');
+  el.textContent = text; el.classList.toggle('hidden', !text);
+}
+function formatPhoton(f) {
+  const p = f.properties || {};
+  const street = [p.street, p.housenumber].filter(Boolean).join(' ');
+  const title = p.name || street || p.city || p.state || p.country || 'Place';
+  const sub = [p.name && street ? street : '', p.postcode, p.city || p.town || p.village || p.district, p.country].filter(Boolean).join(', ');
+  const [lng, lat] = f.geometry.coordinates;
+  return { title, sub, lat, lng, label: [title, sub].filter(Boolean).join(', ') };
+}
+async function geocode(q) {
+  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=5&lat=50.7&lon=13.5&lang=${lang === 'de' ? 'de' : 'en'}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('geocode');
+  return (await res.json()).features.map(formatPhoton);
+}
+async function reverseGeocode(ll) {
+  try {
+    const res = await fetch(`https://photon.komoot.io/reverse?lat=${ll.lat}&lon=${ll.lng}&lang=${lang === 'de' ? 'de' : 'en'}`);
+    const f = (await res.json()).features[0];
+    return f ? formatPhoton(f).label : '';
+  } catch { return ''; }
+}
+function hideAddrResults() { addrResults.classList.add('hidden'); addrActive = -1; }
+function renderAddrResults(places, geo, loading) {
+  const t = COPY[lang];
+  addrItems = [];
+  let html = '';
+  if (places.length) {
+    html += `<div class="addr-group">${t.addrSaved}</div>`;
+    places.forEach(l => {
+      const cat = categoryById(l.category);
+      addrItems.push({ type: 'saved', loc: l });
+      html += `<div class="addr-item" role="option" data-i="${addrItems.length - 1}"><span class="addr-badge" style="background:${cat.color}26;color:${cat.color}">${iconSvg(cat.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(cat.label)}</small></span></div>`;
+    });
+  }
+  if (geo.length) {
+    html += `<div class="addr-group">${t.addrAddr}</div>`;
+    geo.forEach(g => {
+      addrItems.push({ type: 'addr', g });
+      html += `<div class="addr-item" role="option" data-i="${addrItems.length - 1}"><span class="addr-badge">${iconSvg('pin', 15)}</span><span class="addr-text"><b>${escapeHtml(g.title)}</b><small>${escapeHtml(g.sub)}</small></span></div>`;
+    });
+  }
+  if (!html) html = `<div class="addr-empty">${loading ? '…' : t.addrNone}</div>`;
+  addrResults.innerHTML = html;
+  addrResults.classList.remove('hidden');
+  addrActive = -1;
+}
+function clearSearchPin() { if (searchPin) { map.removeLayer(searchPin); searchPin = null; } }
+function showSearchPin(lat, lng, label) {
+  clearSearchPin();
+  searchPin = L.marker([lat, lng], {
+    icon: L.divIcon({ className: 'leaflet-div-icon', iconSize: [28, 28], iconAnchor: [14, 14],
+      html: '<div class="search-pin"><span></span></div>' }),
+    keyboard: false,
+  }).addTo(map);
+  if (label) searchPin.bindTooltip(label, { direction: 'top', offset: [0, -14], className: 'search-tip' }).openTooltip();
+}
+function chooseAddrItem(item) {
+  hideAddrResults();
+  if (item.type === 'saved') {
+    const l = item.loc;
+    addrInput.value = l.name;
+    flyToPlace(l.lat, l.lng, SELECT_ZOOM);
+    clearSearchPin();
+    openDetailsPanel(l.id);
+  } else {
+    const g = item.g;
+    addrInput.value = g.label;
+    flyToPlace(g.lat, g.lng, 17);
+    if (mode === 'add') {
+      if (wizardLatLng) { relocateWizard({ lat: g.lat, lng: g.lng }); setWizardAddress(g.label); }
+      else openWizard({ lat: g.lat, lng: g.lng }, g.label);
+    }
+    else showSearchPin(g.lat, g.lng, g.title);
+  }
+  addrClear.classList.remove('hidden');
+}
+async function runAddrSearch(q) {
+  const seq = ++addrSeq;
+  const term = q.toLowerCase();
+  const places = locations.filter(l => l.name.toLowerCase().includes(term)).slice(0, 4);
+  renderAddrResults(places, [], true);
+  try {
+    const geo = q.length >= 3 ? await geocode(q) : [];
+    if (seq === addrSeq) renderAddrResults(places, geo, false);
+  } catch { if (seq === addrSeq) renderAddrResults(places, [], false); }
+}
+addrInput.addEventListener('input', () => {
+  const q = addrInput.value.trim();
+  addrClear.classList.toggle('hidden', !q);
+  clearTimeout(addrTimer);
+  if (!q) { hideAddrResults(); clearSearchPin(); return; }
+  addrTimer = setTimeout(() => runAddrSearch(q), 350);
+});
+addrInput.addEventListener('keydown', (e) => {
+  const rows = [...addrResults.querySelectorAll('.addr-item')];
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!rows.length) return;
+    e.preventDefault();
+    addrActive = (addrActive + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+    rows.forEach((r, i) => r.classList.toggle('active', i === addrActive));
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (addrActive >= 0 && addrItems[addrActive]) chooseAddrItem(addrItems[addrActive]);
+    else if (addrItems.length) chooseAddrItem(addrItems.find(i => i.type === 'addr') || addrItems[0]);
+    else if (addrInput.value.trim()) runAddrSearch(addrInput.value.trim());
+  } else if (e.key === 'Escape') { hideAddrResults(); addrInput.blur(); }
+});
+addrResults.addEventListener('mousedown', (e) => {
+  const row = e.target.closest('.addr-item');
+  if (row) { e.preventDefault(); chooseAddrItem(addrItems[+row.dataset.i]); }
+});
+addrInput.addEventListener('focus', () => { if (addrInput.value.trim() && addrItems.length) addrResults.classList.remove('hidden'); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#addrSearch')) hideAddrResults(); });
+addrClear.addEventListener('click', () => { addrInput.value = ''; addrClear.classList.add('hidden'); hideAddrResults(); clearSearchPin(); addrInput.focus(); });
+document.getElementById('locateBtn').addEventListener('click', () => {
+  if (!navigator.geolocation) return showToast('Location is not available in this browser.', true);
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { map.setView([pos.coords.latitude, pos.coords.longitude], 16); showSearchPin(pos.coords.latitude, pos.coords.longitude, ''); },
+    () => showToast('Could not get your location. Check the browser permission.', true),
+    { enableHighAccuracy: true, timeout: 8000 });
+});
+// clicking the map in Add mode drops a pin where you clicked
+
+// keep side panels below the sticky header so the mode buttons stay reachable
+function syncHeaderHeight() { document.documentElement.style.setProperty('--header-h', document.querySelector('header.top').offsetHeight + 'px'); }
+syncHeaderHeight(); window.addEventListener('resize', syncHeaderHeight);
+
+// highlight the pin whose details are open
+var selectedMarkerId = null;
+function markSelected(id) {
+  selectedMarkerId = id;
+  Object.entries(markers).forEach(([k, m]) => { if (m._icon) m._icon.classList.toggle('selected', String(k) === String(id)); });
+}
+const _renderMarkers = renderMarkers;
+renderMarkers = function () { _renderMarkers(); if (selectedMarkerId != null) markSelected(selectedMarkerId); };
+
+// ---------- previous / next place inside the details panel ----------
+function renderPager(id) {
+  const loc = locations.find(l => l.id === id);
+  const pager = document.getElementById('detailsPager');
+  if (!loc) return pager.classList.add('hidden');
+  const list = sortedByAge(locations.filter(l => l.category === loc.category));
+  if (list.length < 2) return pager.classList.add('hidden');
+  const i = list.findIndex(l => l.id === id);
+  const cat = categoryById(loc.category);
+  document.getElementById('pagerText').textContent = `${i + 1} ${COPY[lang].ofN} ${list.length} · ${cat.label}`;
+  pager.classList.remove('hidden');
+  const go = (d) => {
+    stopTour();
+    const n = list[(i + d + list.length) % list.length];
+    flyToPlace(n.lat, n.lng, SELECT_ZOOM);
+    openDetailsPanel(n.id);
+  };
+  document.getElementById('pagerPrev').onclick = () => go(-1);
+  document.getElementById('pagerNext').onclick = () => go(1);
+}
+
+
+// keyboard flow: ← → step through places of the open category, Esc closes the panel
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const open = !document.getElementById('detailsOverlay').classList.contains('hidden');
+  if (!open) return;
+  if (e.key === 'Escape') document.getElementById('detailsCloseBtn').click();
+  else if (e.key === 'ArrowRight' && !document.getElementById('detailsPager').classList.contains('hidden')) document.getElementById('pagerNext').click();
+  else if (e.key === 'ArrowLeft' && !document.getElementById('detailsPager').classList.contains('hidden')) document.getElementById('pagerPrev').click();
+});
+
+// the map must re-measure itself whenever the banner/cascade above it changes the layout
+if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(document.getElementById('map'));
+window.addEventListener('load', () => map.invalidateSize());

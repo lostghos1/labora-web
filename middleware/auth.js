@@ -1,22 +1,11 @@
 const jwt = require('jsonwebtoken');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
 
 function requireAdmin(req, res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-
-  if (!token) {
-    return res.status(401).json({ error: 'Missing authentication token.' });
-  }
-
-  try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    req.admin = payload;
-    next();
-  } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token.' });
-  }
+  const h = req.headers.authorization || '';
+  const token = h.startsWith('Bearer ') ? h.slice(7) : null;
+  if (!token) return res.status(401).json({ error: 'Admin login required.' });
+  try { req.admin = jwt.verify(token, JWT_SECRET); next(); }
+  catch { res.status(401).json({ error: 'Session expired. Please log in again.' }); }
 }
-
 module.exports = { requireAdmin, JWT_SECRET };

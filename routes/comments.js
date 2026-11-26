@@ -1,55 +1,29 @@
 const express = require('express');
-const { db, encryptField, decryptField } = require('../db/database');
+const { q } = require('../db/database');
 const { requireAdmin } = require('../middleware/auth');
-
 const router = express.Router();
+const wrap = fn => (req, res) => fn(req, res).catch(e => { console.error(e); res.status(500).json({ error: 'Server error.' }); });
 
-function toPublic(row) {
-  return {
-    id: row.id,
-    location_id: row.location_id,
-    name: decryptField(row.name_enc),
-    comment: decryptField(row.comment_enc),
-    created_at: row.created_at,
-  };
-}
+router.get('/locations/:id/comments', wrap(async (req, res) => {
+  if (!(await q.get('SELECT id FROM locations WHERE id = ?', [req.params.id]))) return res.status(404).json({ error: 'Location not found.' });
+  res.json(await q.all('SELECT id, location_id, name, comment, created_at FROM comments WHERE location_id = ? ORDER BY created_at ASC', [req.params.id]));
+}));
 
-// GET /api/locations/:id/comments — public
-router.get('/locations/:id/comments', (req, res) => {
-  const location = db.prepare('SELECT id FROM locations WHERE id = ?').get(req.params.id);
-  if (!location) return res.status(404).json({ error: 'Location not found.' });
+router.post('/locations/:id/comments', wrap(async (req, res) => {
+  if (!(await q.get('SELECT id FROM locations WHERE id = ?', [req.params.id]))) return res.status(404).json({ error: 'Location not found.' });
+  const { name, comment } = req.body || {};
+  if (!name || !String(name).trim()) return res.status(400).json({ error: 'Your name is required.' });
+  if (String(name).trim().length > 60) return res.status(400).json({ error: 'Name must be 60 characters or fewer.' });
+  if (!comment || !String(comment).trim()) return res.status(400).json({ error: 'Comment text is required.' });
+  if (String(comment).trim().length > 500) return res.status(400).json({ error: 'Comment must be 500 characters or fewer.' });
+  const [row] = await q.all('INSERT INTO comments (location_id,name,comment,created_at) VALUES (?,?,?,?) RETURNING *',
+    [req.params.id, String(name).trim(), String(comment).trim(), q.now()]);
+  res.status(201).json(row);
+}));
 
-  const rows = db.prepare('SELECT * FROM comments WHERE location_id = ? ORDER BY created_at ASC').all(req.params.id);
-  res.json(rows.map(toPublic));
-});
-
-// POST /api/locations/:id/comments — public: anyone can leave a comment
-router.post('/locations/:id/comments', (req, res) => {
-  const location = db.prepare('SELECT id FROM locations WHERE id = ?').get(req.params.id);
-  if (!location) return res.status(404).json({ error: 'Location not found.' });
-
-  const { name, comment } = req.body;
-  if (!name || !name.trim()) return res.status(400).json({ error: 'Your name is required.' });
-  if (name.trim().length > 60) return res.status(400).json({ error: 'Name must be 60 characters or fewer.' });
-  if (!comment || !comment.trim()) return res.status(400).json({ error: 'Comment text is required.' });
-  if (comment.trim().length > 500) return res.status(400).json({ error: 'Comment must be 500 characters or fewer.' });
-
-  const info = db.prepare(`
-    INSERT INTO comments (location_id, name_enc, comment_enc)
-    VALUES (?, ?, ?)
-  `).run(req.params.id, encryptField(name.trim()), encryptField(comment.trim()));
-
-  const created = db.prepare('SELECT * FROM comments WHERE id = ?').get(info.lastInsertRowid);
-  res.status(201).json(toPublic(created));
-});
-
-// DELETE /api/comments/:id — admin only (moderation)
-router.delete('/comments/:id', requireAdmin, (req, res) => {
-  const existing = db.prepare('SELECT * FROM comments WHERE id = ?').get(req.params.id);
-  if (!existing) return res.status(404).json({ error: 'Comment not found.' });
-
-  db.prepare('DELETE FROM comments WHERE id = ?').run(req.params.id);
+router.delete('/comments/:id', requireAdmin, wrap(async (req, res) => {
+  if (!(await q.get('SELECT id FROM comments WHERE id = ?', [req.params.id]))) return res.status(404).json({ error: 'Comment not found.' });
+  await q.run('DELETE FROM comments WHERE id = ?', [req.params.id]);
   res.json({ success: true });
-});
-
+}));
 module.exports = router;
