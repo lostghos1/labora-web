@@ -21,7 +21,7 @@
       <span class="brand-icon" data-icon="pin" data-icon-size="22"></span>
       <div class="brand-text">
         <span class="brand-name">LABORA</span>
-        <span class="brand-sub"><span class="brand-badge">Student Project</span><span class="brand-title">Discover Amazing Places</span></span>
+        <span class="brand-sub"><span class="brand-badge" data-i18n="studentProject">Student Project</span><span class="brand-title" data-i18n="heroTitle">Discover Amazing Places</span></span>
       </div>
     </div>
 
@@ -58,7 +58,7 @@
   <main class="layout" id="mainLayout">
 
     <button id="sidebarToggle" class="sidebar-toggle-mobile">
-      <span class="btn-icon" data-icon="chevronDown"></span> Categories
+      <span class="btn-icon" data-icon="chevronDown"></span> <span data-i18n="categories">Categories</span>
     </button>
 
     <!-- ============ Sidebar: Admin mode ============ -->
@@ -70,7 +70,7 @@
           <p class="sidebar-sub">Manage content</p>
         </div>
       </div>
-      <button id="adminLogoutBtn" class="link-btn admin-logout">Log out</button>
+      <button id="adminLogoutBtn" class="link-btn admin-logout" data-i18n="logout">Log out</button>
 
       <div class="search-box">
         <span class="btn-icon" data-icon="search"></span>
@@ -79,18 +79,20 @@
 
       <div class="admin-section-head">
         <span class="cat-heading">Categories</span>
-        <button id="showAddCategoryBtn" class="tiny-btn"><span class="btn-icon" data-icon="plus"></span>New</button>
+        <button id="showAddCategoryBtn" class="tiny-btn"><span class="btn-icon" data-icon="plus"></span><span data-i18n="new">New</span></button>
       </div>
 
       <div id="addCategoryForm" class="inline-form hidden">
-        <input id="newCatLabel" placeholder="Category name (e.g. Nightlife)" />
+        <input id="newCatLabel" data-i18n-ph="catNamePh" placeholder="Category name (e.g. Nightlife)" />
+        <input id="newCatLabelCs" data-i18n-ph="catNameCsPh" placeholder="Czech name (optional)" maxlength="40" />
+        <input id="newCatLabelDe" data-i18n-ph="catNameDePh" placeholder="German name (optional)" maxlength="40" />
         <div class="row">
           <select id="newCatIcon"></select>
           <input id="newCatColor" type="color" value="#3B82F6" style="flex:0 0 46px; padding:2px;" />
         </div>
         <div class="row">
-          <button id="cancelAddCategoryBtn" class="btn-ghost">Cancel</button>
-          <button id="saveAddCategoryBtn" class="btn-primary">Add category</button>
+          <button id="cancelAddCategoryBtn" class="btn-ghost" data-i18n="cancel">Cancel</button>
+          <button id="saveAddCategoryBtn" class="btn-primary" data-i18n="addCategory">Add category</button>
         </div>
       </div>
 
@@ -154,7 +156,7 @@
         <div id="map"></div>
         <div id="loadingBanner" class="loading-banner">
           <div class="spinner"></div>
-          <div>Loading your map…</div>
+          <div data-i18n="loadingMap">Loading your map…</div>
         </div>
       </div>
     </section>
@@ -164,32 +166,33 @@
     <div class="footer-inner">
       <div class="footer-head">
         <span class="footer-head-icon" data-icon="globe" data-icon-size="18"></span>
-        <h5>Cross-Border Innovation Project</h5>
+        <h5 data-i18n="fTitle">Cross-Border Innovation Project</h5>
       </div>
-      <p>
+      <p data-i18n="fText">
         This application is part of a cross-border cooperation project between Saxony and Czech Republic,
         supported by the European Union.
       </p>
       <div class="badge-row">
-        <span class="pill-badge"><span class="btn-icon" data-icon="graduation" data-icon-size="13"></span>Student Project</span>
-        <span class="pill-badge"><span class="btn-icon" data-icon="heart" data-icon-size="13"></span>Supported by EU</span>
-        <span class="pill-badge">Saxony - Czech Republic Cross-Border Project</span>
+        <span class="pill-badge"><span class="btn-icon" data-icon="graduation" data-icon-size="13"></span><span data-i18n="studentProject">Student Project</span></span>
+        <span class="pill-badge"><span class="btn-icon" data-icon="heart" data-icon-size="13"></span><span data-i18n="fEU">Supported by EU</span></span>
+        <span class="pill-badge" data-i18n="fBorder">Saxony - Czech Republic Cross-Border Project</span>
       </div>
       <p class="footer-link-line">
         <span class="btn-icon" data-icon="externalLink" data-icon-size="13"></span>
         <a href="https://www.laboraczech.cz/" target="_blank" rel="noopener noreferrer">LABORA 2.0 - Interreg Sachsen-Tschechien</a>
       </p>
-      <div class="partner-box">
-        <span class="partner-badge">SECURITEX GROUP</span>
-        <span class="partner-badge">LABORA</span>
-        <span class="partner-badge">INTERREG</span>
-        <span class="partner-badge">WIRTSCHAFTSFÖRDERUNG ERZGEBIRGE</span>
-        <span class="partner-badge">OKRESNÍ HOSPODÁŘSKÁ KOMORA</span>
-        <span class="partner-badge">SPS</span>
+      <div class="partner-box" aria-label="Project partners">
+        <span class="partner-text">SECURITEX GROUP</span>
+        <img class="partner-logo" src="/img/partners/labora.png" alt="LABORA 2.0" loading="lazy" />
+        <img class="partner-logo" src="/img/partners/interreg.png" alt="Interreg Sachsen - Tschechien, co-financed by the European Union" loading="lazy" />
+        <img class="partner-logo" src="/img/partners/wfe.png" alt="Wirtschaftsförderung Erzgebirge" loading="lazy" />
+        <img class="partner-logo" src="/img/partners/ohk-chomutov.png" alt="Okresní hospodářská komora v Chomutově" loading="lazy" />
+        <img class="partner-logo" src="/img/partners/sps.png" alt="SPŠ" loading="lazy" />
       </div>
       <div class="footer-bottom">
-        <span>© 2026 LABORA - Student Application Project</span>
+        <span data-i18n="fCopy">© 2026 LABORA - Student Application Project</span>
       </div>
+      <p class="made-by"><span data-i18n="madeBy">Made by</span> <a href="https://github.com/lostghos1" target="_blank" rel="noopener noreferrer">lostghos1</a></p>
     </div>
   </footer>
 </div>
@@ -198,14 +201,14 @@
 <div id="addWizardOverlay" class="overlay hidden">
   <div class="wizard-panel">
     <div class="wizard-head">
-      <div class="modal-title-icon"><span class="wizard-plus-badge">+</span> <span>Add New Location</span></div>
+      <div class="modal-title-icon"><span class="wizard-plus-badge">+</span> <span data-i18n="wizTitle">Add New Location</span></div>
       <button id="wizardCloseBtn" class="x-btn" data-icon="x"></button>
     </div>
 
     <div class="wizard-info-box">
-      <div>📍 Adding location at: <span id="wizCoords"></span></div>
+      <div>📍 <span data-i18n="wizAt">Adding location at:</span> <span id="wizCoords"></span></div>
       <div id="wizAddress" class="wiz-address hidden"></div>
-      <div>🌐 This location will be visible to all users worldwide</div>
+      <div>🌐 <span data-i18n="wizVisible">This location will be visible to all users worldwide</span></div>
     </div>
 
     <div class="wizard-stepper">
@@ -222,13 +225,13 @@
     <div class="wizard-step" data-wizard-step="1">
       <div class="wizard-step-header">
         <div class="wizard-step-icon" data-icon="pin"></div>
-        <h3>Basic Information</h3>
-        <p>Let's start with the essentials</p>
+        <h3 data-i18n="wizS1">Basic Information</h3>
+        <p data-i18n="wizS1p">Let's start with the essentials</p>
       </div>
-      <label class="field-label">Location Name *</label>
-      <input id="wizName" maxlength="100" placeholder="Enter a name for this location" />
+      <label class="field-label" data-i18n="wizName">Location Name *</label>
+      <input id="wizName" maxlength="100" data-i18n-ph="wizNamePh" placeholder="Enter a name for this location" />
       <div class="char-count"><span id="wizNameCount">0</span>/100</div>
-      <label class="field-label">Category</label>
+      <label class="field-label" data-i18n="category">Category</label>
       <select id="wizCategory"></select>
     </div>
 
@@ -236,15 +239,15 @@
     <div class="wizard-step hidden" data-wizard-step="2">
       <div class="wizard-step-header">
         <div class="wizard-step-icon" data-icon="star"></div>
-        <h3>Rate This Location</h3>
-        <p>Help others know what to expect (optional)</p>
+        <h3 data-i18n="wizS2">Rate This Location</h3>
+        <p data-i18n="wizS2p">Help others know what to expect (optional)</p>
       </div>
-      <label class="field-label">Overall Rating</label>
+      <label class="field-label" data-i18n="overallRating">Overall Rating</label>
       <div class="wizard-box">
         <div id="wizRatingStars" class="star-picker star-picker-lg" data-value="0"></div>
         <div id="wizRatingLabel" class="wizard-box-label">No rating</div>
       </div>
-      <label class="field-label">Terrain Difficulty</label>
+      <label class="field-label" data-i18n="difficulty">Terrain Difficulty</label>
       <div class="wizard-box">
         <div id="wizDifficultyPicker" class="difficulty-picker"></div>
         <div id="wizDifficultyLabel" class="wizard-box-label">Not set</div>
@@ -255,19 +258,19 @@
     <div class="wizard-step hidden" data-wizard-step="3">
       <div class="wizard-step-header">
         <div class="wizard-step-icon" data-icon="camera"></div>
-        <h3>Add a Photo</h3>
-        <p>Show others what this place looks like (optional)</p>
+        <h3 data-i18n="wizS3">Add a Photo</h3>
+        <p data-i18n="wizS3p">Show others what this place looks like (optional)</p>
       </div>
-      <label class="field-label">Upload Photo</label>
+      <label class="field-label" data-i18n="uploadPhoto">Upload Photo</label>
       <label id="wizPhotoDrop" class="wizard-photo-drop">
         <span class="btn-icon" data-icon="camera" data-icon-size="22"></span>
-        <span>Upload Photo</span>
-        <span class="wizard-photo-hint">PNG, JPG up to 10MB</span>
+        <span data-i18n="uploadPhoto">Upload Photo</span>
+        <span class="wizard-photo-hint" data-i18n="photoHint">PNG, JPG up to 10MB</span>
         <input id="wizPhotoInput" type="file" accept="image/*" class="hidden" />
       </label>
       <div id="wizPhotoPreviewWrap" class="photo-preview-wrap hidden">
         <img id="wizPhotoPreview" class="photo-preview" />
-        <button id="wizPhotoRemoveBtn" class="tiny-btn">Remove</button>
+        <button id="wizPhotoRemoveBtn" class="tiny-btn" data-i18n="remove">Remove</button>
       </div>
     </div>
 
@@ -275,20 +278,20 @@
     <div class="wizard-step hidden" data-wizard-step="4">
       <div class="wizard-step-header">
         <div class="wizard-step-icon" data-icon="pencil"></div>
-        <h3>Add Details</h3>
-        <p>Tell others about this location</p>
+        <h3 data-i18n="wizS4">Add Details</h3>
+        <p data-i18n="wizS4p">Tell others about this location</p>
       </div>
-      <label class="field-label">Description</label>
-      <textarea id="wizDesc" maxlength="500" placeholder="What makes this location special? Share your experience…"></textarea>
+      <label class="field-label" data-i18n="description">Description</label>
+      <textarea id="wizDesc" maxlength="500" data-i18n-ph="wizDescPh" placeholder="What makes this location special? Share your experience…"></textarea>
       <div class="char-count"><span id="wizDescCount">0</span>/500</div>
-      <p class="sidebar-sub">Description is optional, but it helps others understand what makes this place special.</p>
+      <p class="sidebar-sub" data-i18n="wizDescNote">Description is optional, but it helps others understand what makes this place special.</p>
     </div>
 
     <div class="row wizard-nav-row">
-      <button id="wizCancelBtn" class="btn-ghost">Cancel</button>
-      <button id="wizPrevBtn" class="btn-ghost hidden"><span class="btn-icon" data-icon="chevronRight" style="transform:rotate(180deg);display:inline-flex;"></span>Previous</button>
-      <button id="wizNextBtn" class="btn-primary">Next<span class="btn-icon" data-icon="chevronRight"></span></button>
-      <button id="wizSubmitBtn" class="btn-primary hidden">Add Location</button>
+      <button id="wizCancelBtn" class="btn-ghost" data-i18n="cancel">Cancel</button>
+      <button id="wizPrevBtn" class="btn-ghost hidden"><span class="btn-icon" data-icon="chevronRight" style="transform:rotate(180deg);display:inline-flex;"></span><span data-i18n="previous">Previous</span></button>
+      <button id="wizNextBtn" class="btn-primary"><span data-i18n="next">Next</span><span class="btn-icon" data-icon="chevronRight"></span></button>
+      <button id="wizSubmitBtn" class="btn-primary hidden" data-i18n="wizSubmit">Add Location</button>
     </div>
   </div>
 </div>
@@ -297,16 +300,16 @@
 <div id="adminOverlay" class="overlay hidden">
   <div class="modal">
     <div class="modal-head">
-      <div class="modal-title-icon"><span data-icon="lock"></span> <span>Admin Access</span></div>
+      <div class="modal-title-icon"><span data-icon="lock"></span> <span data-i18n="adminAccess">Admin Access</span></div>
       <button id="adminModalCloseBtn" class="x-btn" data-icon="x"></button>
     </div>
-    <p>Enter the admin code to access administrative features.</p>
-    <label class="field-label">Admin Code</label>
-    <input id="adminCode" type="password" placeholder="Enter admin code" autocomplete="current-password" />
+    <p data-i18n="adminIntro">Enter the admin code to access administrative features.</p>
+    <label class="field-label" data-i18n="adminCode">Admin Code</label>
+    <input id="adminCode" type="password" data-i18n-ph="adminCodePh" placeholder="Enter admin code" autocomplete="current-password" />
     <div id="adminLoginError" class="form-error hidden"></div>
     <div class="row">
-      <button id="adminLoginBtn" class="btn-admin-gradient">Access Admin Mode</button>
-      <button id="adminCancelBtn" class="btn-ghost">Cancel</button>
+      <button id="adminLoginBtn" class="btn-admin-gradient" data-i18n="adminLogin">Access Admin Mode</button>
+      <button id="adminCancelBtn" class="btn-ghost" data-i18n="cancel">Cancel</button>
     </div>
   </div>
 </div>
@@ -315,11 +318,11 @@
 <div id="detailsOverlay" class="details-overlay hidden">
   <div id="detailsPanel" class="details-panel">
     <div class="details-head">
-      <div class="modal-title-icon"><span data-icon="pin"></span> <span>Location Details</span></div>
+      <div class="modal-title-icon"><span data-icon="pin"></span> <span data-i18n="detailsTitle">Location Details</span></div>
       <div class="details-head-actions">
-        <button id="detailsEditBtn" class="x-btn hidden" data-icon="pencil" title="Edit"></button>
-        <button id="detailsDeleteBtn" class="x-btn hidden" data-icon="trash" title="Delete"></button>
-        <button id="detailsCloseBtn" class="x-btn" data-icon="x" title="Close"></button>
+        <button id="detailsEditBtn" class="x-btn hidden" data-icon="pencil" data-i18n-title="edit" title="Edit"></button>
+        <button id="detailsDeleteBtn" class="x-btn hidden" data-icon="trash" data-i18n-title="delete" title="Delete"></button>
+        <button id="detailsCloseBtn" class="x-btn" data-icon="x" data-i18n-title="close" title="Close"></button>
       </div>
     </div>
 
@@ -335,23 +338,23 @@
       <p id="detailsCoords" class="details-coords"></p>
 
       <div class="row details-nav-row">
-        <button id="detailsNavigateBtn" class="btn-primary"><span class="btn-icon" data-icon="navigation"></span>Navigate Here</button>
-        <button id="detailsMapsBtn" class="btn-ghost"><span class="btn-icon" data-icon="externalLink"></span>View in Maps</button>
+        <button id="detailsNavigateBtn" class="btn-primary"><span class="btn-icon" data-icon="navigation"></span><span data-i18n="navigate">Navigate Here</span></button>
+        <button id="detailsMapsBtn" class="btn-ghost"><span class="btn-icon" data-icon="externalLink"></span><span data-i18n="viewMaps">View in Maps</span></button>
       </div>
 
       <div id="detailsRatingSection" class="details-block hidden">
-        <div class="field-label">Overall Rating</div>
+        <div class="field-label" data-i18n="overallRating">Overall Rating</div>
         <div id="detailsStars" class="star-display"></div>
       </div>
 
       <div id="detailsDifficultySection" class="details-block hidden">
-        <div class="field-label">Terrain Difficulty</div>
+        <div class="field-label" data-i18n="difficulty">Terrain Difficulty</div>
         <div id="detailsDifficultyIcons" class="difficulty-row"></div>
         <div id="detailsDifficultyLabel" class="sidebar-sub"></div>
       </div>
 
       <div id="detailsDescSection" class="details-block hidden">
-        <div class="field-label">Description</div>
+        <div class="field-label" data-i18n="description">Description</div>
         <p id="detailsDesc" class="sidebar-desc"></p>
       </div>
 
@@ -364,45 +367,47 @@
 
       <div class="details-comments-head">
         <span class="btn-icon" data-icon="messageCircle"></span>
-        <span>Comments (<span id="commentsCount">0</span>)</span>
+        <span><span data-i18n="comments">Comments</span> (<span id="commentsCount">0</span>)<span id="commentsAvg" class="comments-avg hidden"></span></span>
       </div>
       <div id="commentsList" class="comments-list"></div>
 
       <div class="comment-form">
-        <div class="field-label-sm">Add a Comment</div>
-        <label class="field-label-sm">Your Name</label>
-        <input id="commentName" placeholder="Enter your name" maxlength="60" />
-        <label class="field-label-sm">Comment</label>
-        <textarea id="commentText" placeholder="Share your experience about this location…" maxlength="500"></textarea>
+        <div class="field-label-sm" data-i18n="addComment">Add a Comment</div>
+        <label class="field-label-sm" data-i18n="yourName">Your Name</label>
+        <input id="commentName" data-i18n-ph="yourNamePh" placeholder="Enter your name" maxlength="60" />
+        <label class="field-label-sm" data-i18n="yourRating">Your rating (optional)</label>
+        <div class="comment-rate"><div id="commentStars" class="star-picker" data-value="0"></div><span id="commentRatingLabel" class="wizard-box-label"></span></div>
+        <label class="field-label-sm" data-i18n="comment">Comment</label>
+        <textarea id="commentText" data-i18n-ph="commentPh" placeholder="Share your experience about this location…" maxlength="500"></textarea>
         <div class="char-count"><span id="commentCharCount">0</span>/500</div>
-        <button id="commentSubmitBtn" class="btn-primary full-width"><span class="btn-icon" data-icon="navigation"></span>Add a Comment</button>
+        <button id="commentSubmitBtn" class="btn-primary full-width"><span class="btn-icon" data-icon="navigation"></span><span data-i18n="addComment">Add a Comment</span></button>
       </div>
     </div>
 
     <div id="detailsEditBody" class="hidden">
-      <label class="field-label-sm">Name</label>
-      <input id="editName" placeholder="Name" />
-      <label class="field-label-sm">Description</label>
-      <textarea id="editDesc" placeholder="Description"></textarea>
-      <label class="field-label-sm">Category</label>
+      <label class="field-label-sm" data-i18n="name">Name</label>
+      <input id="editName" data-i18n-ph="name" placeholder="Name" />
+      <label class="field-label-sm" data-i18n="description">Description</label>
+      <textarea id="editDesc" data-i18n-ph="description" placeholder="Description"></textarea>
+      <label class="field-label-sm" data-i18n="category">Category</label>
       <select id="editCategory"></select>
 
-      <label class="field-label-sm">Rating</label>
+      <label class="field-label-sm" data-i18n="rating">Rating</label>
       <div id="editRatingStars" class="star-picker" data-value="0"></div>
 
-      <label class="field-label-sm">Terrain difficulty</label>
+      <label class="field-label-sm" data-i18n="difficulty">Terrain Difficulty</label>
       <div id="editDifficultyPicker" class="difficulty-picker"></div>
 
-      <label class="field-label-sm">Photo</label>
+      <label class="field-label-sm" data-i18n="photo">Photo</label>
       <input id="editPhotoInput" type="file" accept="image/*" />
       <div id="editPhotoPreviewWrap" class="photo-preview-wrap hidden">
         <img id="editPhotoPreview" class="photo-preview" />
-        <button id="editPhotoRemoveBtn" class="tiny-btn">Remove</button>
+        <button id="editPhotoRemoveBtn" class="tiny-btn" data-i18n="remove">Remove</button>
       </div>
 
       <div class="row">
-        <button id="editCancelBtn" class="btn-ghost">Cancel</button>
-        <button id="editSaveBtn" class="btn-primary">Save changes</button>
+        <button id="editCancelBtn" class="btn-ghost" data-i18n="cancel">Cancel</button>
+        <button id="editSaveBtn" class="btn-primary" data-i18n="save">Save changes</button>
       </div>
     </div>
   </div>
@@ -412,6 +417,7 @@
 
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script src="/js/icons.js"></script>
+<script src="/js/i18n-extra.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>

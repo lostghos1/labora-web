@@ -57,7 +57,20 @@ async function init() {
     category_id TEXT NOT NULL, rating INTEGER, difficulty TEXT, photo TEXT, created_at TEXT, updated_at TEXT)`);
   await run(`CREATE TABLE IF NOT EXISTS comments (
     id ${ID}, location_id INTEGER NOT NULL, name TEXT NOT NULL, comment TEXT NOT NULL, created_at TEXT)`);
+  await run(`CREATE TABLE IF NOT EXISTS translations (
+    id ${ID}, kind TEXT NOT NULL, ref_id INTEGER NOT NULL, lang TEXT NOT NULL, src_hash TEXT NOT NULL, text TEXT NOT NULL, changed INTEGER DEFAULT 0, created_at TEXT)`);
+  await run('CREATE INDEX IF NOT EXISTS idx_translations_lookup ON translations (kind, ref_id, lang)');
   await run(`CREATE TABLE IF NOT EXISTS admins (id ${ID}, code_hash TEXT NOT NULL)`);
+
+  // Small migrations for databases created before these columns existed.
+  async function addColumn(table, col, type) {
+    if (usePg) { await run(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${col} ${type}`); return; }
+    const has = await run(`SELECT name FROM pragma_table_info('${table}') WHERE name = '${col}'`);
+    if (!has.length) await run(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+  }
+  await addColumn('comments', 'rating', 'INTEGER');
+  await addColumn('categories', 'label_cs', 'TEXT');
+  await addColumn('categories', 'label_de', 'TEXT');
 
   // The ADMIN_CODE environment variable is the single source of truth for the admin password.
   // Change it in Render (Environment tab) and restart: the new code takes effect on boot.
@@ -73,13 +86,13 @@ async function init() {
 
   if (!(await q.get('SELECT id FROM categories'))) {
     const cats = [
-      ['sports', 'Sports', 'ball', '#3B82F6'], ['water', 'Water', 'droplet', '#0EA5E9'],
-      ['views', 'Views', 'image', '#22D3EE'], ['music', 'Music', 'music', '#8B5CF6'],
-      ['food', 'Food', 'food', '#F43F5E'], ['others', 'Others', 'pin', '#EC4899'],
+      ['sports', 'Sports', 'ball', '#3B82F6', 'Sport', 'Sport'], ['water', 'Water', 'droplet', '#0EA5E9', 'Voda', 'Wasser'],
+      ['views', 'Views', 'image', '#22D3EE', 'Výhledy', 'Aussichten'], ['music', 'Music', 'music', '#8B5CF6', 'Hudba', 'Musik'],
+      ['food', 'Food', 'food', '#F43F5E', 'Jídlo', 'Essen'], ['others', 'Others', 'pin', '#EC4899', 'Ostatní', 'Sonstiges'],
     ];
     for (let i = 0; i < cats.length; i++) {
-      const [id, label, icon, color] = cats[i];
-      await run('INSERT INTO categories (id,label,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?)', [id, label, icon, color, i + 1, q.now()]);
+      const [id, label, icon, color, cs, de] = cats[i];
+      await run('INSERT INTO categories (id,label,label_cs,label_de,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?,?,?)', [id, label, cs, de, icon, color, i + 1, q.now()]);
     }
   }
 

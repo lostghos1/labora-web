@@ -60,6 +60,7 @@ router.put('/:id', requireAdmin, wrap(async (req, res) => {
 
 router.delete('/:id', requireAdmin, wrap(async (req, res) => {
   if (!(await q.get('SELECT id FROM locations WHERE id = ?', [req.params.id]))) return res.status(404).json({ error: 'Location not found.' });
+  await q.run("DELETE FROM translations WHERE (kind = 'location' AND ref_id = ?) OR (kind = 'comment' AND ref_id IN (SELECT id FROM comments WHERE location_id = ?))", [req.params.id, req.params.id]);
   await q.run('DELETE FROM comments WHERE location_id = ?', [req.params.id]);
   await q.run('DELETE FROM locations WHERE id = ?', [req.params.id]);
   res.json({ success: true });

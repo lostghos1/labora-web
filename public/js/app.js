@@ -8,7 +8,7 @@ const DIFFICULTY_LEVELS = [
   { key: 'hard', label: 'Hard', color: '#F97316' },
   { key: 'very_hard', label: 'Very hard', color: '#EF4444' },
 ];
-const RATING_LABELS = { 0: 'No rating', 1: 'Poor', 2: 'Fair', 3: 'Good', 4: 'Very Good', 5: 'Excellent' };
+const RATING_LABELS = new Proxy({}, { get: (_, k) => tr('r' + k) });
 const SELECT_ZOOM = 16;
 
 const COPY = {
@@ -28,6 +28,16 @@ const COPY = {
        categories:"Kategorien", mapHint:"Auf die Karte klicken oder Adresse suchen", addrPh:"Adresse oder Ort suchen…", showOnly:"Nur diese auf der Karte zeigen", showingOnly:"Nur diese sichtbar · Alle zeigen", noPlaces:"Noch keine Orte hier.", ofN:"von", places:"Orte", addrSaved:"Gespeicherte Orte", addrAddr:"Adressen", addrNone:"Keine Treffer. Versuchen Sie Straße und Stadt.", locate:"Meinen Standort zeigen",
        locations:"Orte", location:"Ort", search:"Orte suchen…", clearFilter:"Filter löschen" }
 };
+
+for (const code in window.EXTRA_COPY) Object.assign(COPY[code], window.EXTRA_COPY[code]);
+function tr(key) { return (COPY[lang] && COPY[lang][key]) || COPY.en[key] || key; }
+function catName(c) {
+  if (!c) return '';
+  if (lang === 'cs' && c.label_cs) return c.label_cs;
+  if (lang === 'de' && c.label_de) return c.label_de;
+  const b = window.CAT_NAMES[c.id];
+  return (lang !== 'en' && b && b[lang]) || c.label;
+}
 
 // ===================== State =====================
 let mode = 'view';
@@ -109,7 +119,7 @@ async function api(path, opts = {}) {
   if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
   const res = await fetch(API_BASE + path, { ...opts, headers });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) throw new Error((COPY[lang].errs || {})[data.error] || data.error || `Request failed (${res.status})`);
   return data;
 }
 function categoryById(id) {
@@ -157,7 +167,7 @@ function renderViewCategoryList() {
     card.setAttribute('aria-expanded', expandedCatView === cat.id);
     card.style.setProperty('--i', idx);
     card.style.setProperty('--cat', cat.color);
-    card.innerHTML = `<span class="cat-card-ico">${iconSvg(cat.icon, 18)}</span><span class="cat-card-name">${escapeHtml(cat.label)}</span><span class="cat-card-count">${n}</span>`;
+    card.innerHTML = `<span class="cat-card-ico">${iconSvg(cat.icon, 18)}</span><span class="cat-card-name">${escapeHtml(catName(cat))}</span><span class="cat-card-count">${n}</span>`;
     card.addEventListener('click', () => setExpandedCatView(expandedCatView === cat.id ? null : cat.id));
     el.appendChild(card);
   });
@@ -187,7 +197,7 @@ function renderCascade() {
   box.style.setProperty('--cat', cat.color);
   box.innerHTML = `<div class="cascade-inner">
     <div class="cascade-head">
-      <span class="cascade-title"><span class="cat-card-ico">${iconSvg(cat.icon, 16)}</span>${escapeHtml(cat.label)}<small>${locs.length} ${t.places}</small></span>
+      <span class="cascade-title"><span class="cat-card-ico">${iconSvg(cat.icon, 16)}</span>${escapeHtml(catName(cat))}<small>${locs.length} ${t.places}</small></span>
       <span class="cascade-actions">
         ${locs.length ? `<button class="cat-filter-btn${filtered ? ' on' : ''}" id="cascadeFilter">${filtered ? t.showingOnly : t.showOnly}</button>` : ''}
         <button class="x-btn" id="cascadeClose" aria-label="Close">${iconSvg('x', 16)}</button>
@@ -367,7 +377,7 @@ var vsItems = [], vsActive = -1;
 const vsInput = document.getElementById('searchInputView');
 const vsBox = document.getElementById('viewSearchResults');
 function scoreMatch(l, term) {
-  const name = l.name.toLowerCase(), cat = (categoryById(l.category).label || '').toLowerCase(), desc = (l.description || '').toLowerCase();
+  const name = l.name.toLowerCase(), cat = (catName(categoryById(l.category)) || '').toLowerCase(), desc = (l.description || '').toLowerCase();
   if (name === term) return 120;
   if (name.startsWith(term)) return 100;
   if (name.split(/[\s\-,.]+/).some(w => w.startsWith(term))) return 80;
@@ -381,7 +391,7 @@ function renderViewSearch() {
   if (!term) { vsBox.classList.add('hidden'); vsItems = []; return; }
   vsItems = locations.map(l => ({ l, s: scoreMatch(l, term) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s || a.l.name.localeCompare(b.l.name)).slice(0, 6).map(x => x.l);
   vsBox.innerHTML = vsItems.length
-    ? vsItems.map((l, i) => { const c = categoryById(l.category); return `<div class="addr-item${i === 0 ? ' active' : ''}" role="option" data-i="${i}"><span class="addr-badge" style="background:${c.color}26;color:${c.color}">${iconSvg(c.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(c.label)}</small></span></div>`; }).join('')
+    ? vsItems.map((l, i) => { const c = categoryById(l.category); return `<div class="addr-item${i === 0 ? ' active' : ''}" role="option" data-i="${i}"><span class="addr-badge" style="background:${c.color}26;color:${c.color}">${iconSvg(c.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(catName(c))}</small></span></div>`; }).join('')
     : `<div class="addr-empty">${COPY[lang].noMatch}</div>`;
   vsActive = vsItems.length ? 0 : -1;
   vsBox.classList.remove('hidden');
@@ -428,7 +438,7 @@ function renderAdminCategoryList() {
     header.innerHTML = `
       <span class="cat-chevron">${iconSvg('chevronRight', 14)}</span>
       <span class="cat-icon-badge" style="background:${cat.color}33;color:${cat.color};">${iconSvg(cat.icon, 15)}</span>
-      <span class="cat-name">${escapeHtml(cat.label)}</span>
+      <span class="cat-name">${escapeHtml(catName(cat))}</span>
       <span class="cat-count">${cat.count}</span>
       ${canDeleteCat ? `<button class="cat-delete-btn" title="Delete category">${iconSvg('trash', 14)}</button>` : ''}
     `;
@@ -444,7 +454,7 @@ function renderAdminCategoryList() {
     const nested = document.createElement('div');
     nested.className = 'cat-locations' + (isExpanded ? '' : ' hidden');
     if (catLocs.length === 0) {
-      nested.innerHTML = `<div class="empty-note">No locations${term ? ' match your search' : ' yet'}.</div>`;
+      nested.innerHTML = `<div class="empty-note">${term ? tr('noLocationsMatch') : tr('noLocationsYet')}</div>`;
     } else {
       catLocs.forEach(loc => {
         const row = document.createElement('div');
@@ -492,7 +502,7 @@ function populateCategorySelects() {
   ['wizCategory', 'editCategory'].forEach(id => {
     const sel = document.getElementById(id);
     const current = sel.value;
-    sel.innerHTML = categories.map(c => `<option value="${c.id}">${escapeHtml(c.label)}</option>`).join('');
+    sel.innerHTML = categories.map(c => `<option value="${c.id}">${escapeHtml(catName(c))}</option>`).join('');
     if (current) sel.value = current;
   });
   const newCatIcon = document.getElementById('newCatIcon');
@@ -515,7 +525,7 @@ function updateStatusCluster() {
       const cat = categoryById(catId);
       const tag = document.createElement('span');
       tag.className = 'filter-tag';
-      tag.innerHTML = `${iconSvg(cat.icon, 12)} ${escapeHtml(cat.label)} <button>${iconSvg('x', 11)}</button>`;
+      tag.innerHTML = `${iconSvg(cat.icon, 12)} ${escapeHtml(catName(cat))} <button>${iconSvg('x', 11)}</button>`;
       tag.querySelector('button').addEventListener('click', () => toggleFilter(catId));
       tagsEl.appendChild(tag);
     });
@@ -524,7 +534,7 @@ function updateStatusCluster() {
   const visibleCount = getVisibleLocations().length;
   const countPill = document.getElementById('countPill');
   if (mode === 'view' && (activeFilters.size > 0 || nearState)) {
-    countPill.textContent = `${visibleCount} ${visibleCount === 1 ? t.location : t.locations} (${locations.length} total)`;
+    countPill.textContent = `${visibleCount} ${visibleCount === 1 ? t.location : t.locations} (${locations.length} ${tr('total')})`;
   } else {
     countPill.textContent = `${locations.length} ${locations.length === 1 ? t.location : t.locations}`;
   }
@@ -635,6 +645,26 @@ function setLang(code) {
   document.getElementById('searchInputAdmin').placeholder = t.search;
   document.querySelector('#clearFiltersBtn').lastChild.textContent = t.clearFilter;
 
+  document.documentElement.lang = code;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = tr(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = tr(el.getAttribute('data-i18n-ph')); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = tr(el.getAttribute('data-i18n-title')); });
+  // Redraw things whose text comes from data (category names, labels in open popups).
+  if (typeof populateCategorySelects === 'function' && categories.length) {
+    populateCategorySelects();
+    if (typeof renderCategoryLists === 'function') renderCategoryLists();
+    if (typeof renderMarkers === 'function') { try { renderMarkers(); } catch (e) {} }
+    if (nearState && typeof renderNearCascade === 'function') { try { renderNearCascade(); } catch (e) {} }
+  }
+  const rl = document.getElementById('wizRatingLabel'); if (rl) rl.textContent = RATING_LABELS[parseInt(document.getElementById('wizRatingStars').dataset.value, 10) || 0];
+  const dv = document.getElementById('wizDifficultyPicker').dataset.value; const dl = DIFFICULTY_LEVELS.find(d => d.key === dv);
+  document.getElementById('wizDifficultyLabel').textContent = dl ? tr('d_' + dl.key) : tr('notSet');
+  const cv = parseInt(document.getElementById('commentStars').dataset.value, 10) || 0; document.getElementById('commentRatingLabel').textContent = cv ? tr('r' + cv) : '';
+  if (currentDetailsId && !document.getElementById('detailsOverlay').classList.contains('hidden') && document.getElementById('detailsEditBody').classList.contains('hidden')) {
+    const keepName = document.getElementById('commentName').value, keepText = document.getElementById('commentText').value;
+    openDetailsPanel(currentDetailsId).then(() => { document.getElementById('commentName').value = keepName; document.getElementById('commentText').value = keepText; document.getElementById('commentCharCount').textContent = keepText.length; });
+  }
+
   updateStatusCluster();
 }
 document.getElementById('langBtn').addEventListener('click', () => document.getElementById('langMenu').classList.toggle('hidden'));
@@ -729,13 +759,14 @@ function renderDifficultyDisplay(levelKey) {
     span.innerHTML = iconSvg('mountain', 18);
     wrap.appendChild(span);
   });
-  labelEl.textContent = level ? level.label : '';
+  labelEl.textContent = level ? tr('d_' + level.key) : '';
 }
 buildDifficultyPicker('wizDifficultyPicker', (val) => {
   const level = DIFFICULTY_LEVELS.find(d => d.key === val);
-  document.getElementById('wizDifficultyLabel').textContent = level ? level.label : 'Not set';
+  document.getElementById('wizDifficultyLabel').textContent = level ? tr('d_' + level.key) : tr('notSet');
 });
 buildDifficultyPicker('editDifficultyPicker');
+buildStarPicker('commentStars', (val) => { document.getElementById('commentRatingLabel').textContent = val ? tr('r' + val) : ''; });
 
 // ===================== Photo compression ====================
 function compressImage(file, maxDim = 800, quality = 0.72) {
@@ -777,7 +808,7 @@ function openWizard(latlng, address) {
   setStarPickerValue('wizRatingStars', 0);
   document.getElementById('wizRatingLabel').textContent = RATING_LABELS[0];
   setDifficultyPickerValue('wizDifficultyPicker', '');
-  document.getElementById('wizDifficultyLabel').textContent = 'Not set';
+  document.getElementById('wizDifficultyLabel').textContent = tr('notSet');
   document.getElementById('wizPhotoInput').value = '';
   document.getElementById('wizPhotoPreviewWrap').classList.add('hidden');
   document.getElementById('wizCoords').textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
@@ -822,7 +853,7 @@ document.getElementById('wizDesc').addEventListener('input', (e) => {
 });
 document.getElementById('wizNextBtn').addEventListener('click', () => {
   if (wizardStep === 1 && !document.getElementById('wizName').value.trim()) {
-    showToast('Please enter a location name.', true);
+    showToast(tr('tNeedName'), true);
     return;
   }
   showWizardStep(Math.min(wizardStep + 1, 4));
@@ -836,7 +867,7 @@ document.getElementById('wizPhotoInput').addEventListener('change', async (e) =>
     wizardPhotoData = await compressImage(file);
     document.getElementById('wizPhotoPreview').src = wizardPhotoData;
     document.getElementById('wizPhotoPreviewWrap').classList.remove('hidden');
-  } catch { showToast('Could not process that image.', true); }
+  } catch { showToast(tr('tImgFail'), true); }
 });
 document.getElementById('wizPhotoRemoveBtn').addEventListener('click', () => {
   wizardPhotoData = null;
@@ -846,7 +877,7 @@ document.getElementById('wizPhotoRemoveBtn').addEventListener('click', () => {
 
 document.getElementById('wizSubmitBtn').addEventListener('click', async () => {
   const name = document.getElementById('wizName').value.trim();
-  if (!name || !wizardLatLng) { showToast('Please enter a location name.', true); showWizardStep(1); return; }
+  if (!name || !wizardLatLng) { showToast(tr('tNeedName'), true); showWizardStep(1); return; }
   const category = document.getElementById('wizCategory').value;
   const description = document.getElementById('wizDesc').value.trim();
   const ratingVal = parseInt(document.getElementById('wizRatingStars').dataset.value, 10);
@@ -867,7 +898,7 @@ document.getElementById('wizSubmitBtn').addEventListener('click', async () => {
     renderCategoryLists();
     renderMarkers();
     updateStatusCluster();
-    showToast('Location added.');
+    showToast(tr('tAdded'));
     closeWizard();
   } catch (err) {
     showToast(err.message, true);
@@ -891,7 +922,7 @@ document.getElementById('adminLoginBtn').addEventListener('click', async () => {
     document.getElementById('adminCode').value = '';
     setMode('admin');
     renderCategoryLists();
-    showToast('Admin mode unlocked.');
+    showToast(tr('tUnlocked'));
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
@@ -905,7 +936,7 @@ document.getElementById('adminLogoutBtn').addEventListener('click', () => {
   sessionStorage.removeItem('labora_admin_token');
   setMode('view');
   renderCategoryLists();
-  showToast('Logged out.');
+  showToast(tr('tLoggedOut'));
 });
 
 // ===================== Admin: categories =====================
@@ -919,21 +950,22 @@ document.getElementById('saveAddCategoryBtn').addEventListener('click', async ()
   const label = document.getElementById('newCatLabel').value.trim();
   const icon = document.getElementById('newCatIcon').value;
   const color = document.getElementById('newCatColor').value;
-  if (!label) { showToast('Category name is required.', true); return; }
+  const label_cs = document.getElementById('newCatLabelCs').value.trim(), label_de = document.getElementById('newCatLabelDe').value.trim();
+  if (!label) { showToast(tr('tCatNameReq'), true); return; }
   try {
-    await api('/categories', { method: 'POST', body: JSON.stringify({ label, icon, color }) });
+    await api('/categories', { method: 'POST', body: JSON.stringify({ label, label_cs, label_de, icon, color }) });
     categories = await api('/categories');
     populateCategorySelects();
     renderCategoryLists();
-    document.getElementById('newCatLabel').value = '';
+    document.getElementById('newCatLabel').value = ''; document.getElementById('newCatLabelCs').value = ''; document.getElementById('newCatLabelDe').value = '';
     document.getElementById('addCategoryForm').classList.add('hidden');
-    showToast('Category added.');
+    showToast(tr('tCatAdded'));
   } catch (err) {
     showToast(err.message, true);
   }
 });
 async function deleteCategory(id) {
-  if (!confirm('Delete this category? Locations using it will be moved to "Others".')) return;
+  if (!confirm(tr('cConfirmCat'))) return;
   try {
     await api(`/categories/${id}`, { method: 'DELETE' });
     [categories, locations] = await Promise.all([api('/categories'), api('/locations')]);
@@ -942,7 +974,7 @@ async function deleteCategory(id) {
     renderMarkers();
     activeFilters.delete(id);
     updateStatusCluster();
-    showToast('Category deleted.');
+    showToast(tr('tCatDeleted'));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -973,7 +1005,7 @@ async function openDetailsPanel(id, startInEdit = false) {
   else photoEl.classList.add('hidden');
 
   document.getElementById('detailsName').textContent = loc.name;
-  document.getElementById('detailsCategory').innerHTML = `${iconSvg(cat.icon, 13)} ${escapeHtml(cat.label)}`;
+  document.getElementById('detailsCategory').innerHTML = `${iconSvg(cat.icon, 13)} ${escapeHtml(catName(cat))}`;
   document.getElementById('detailsCoords').textContent = `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`;
 
   const links = mapsLinks(loc.lat, loc.lng);
@@ -989,14 +1021,15 @@ async function openDetailsPanel(id, startInEdit = false) {
   else diffSection.classList.add('hidden');
 
   const descSection = document.getElementById('detailsDescSection');
-  if (loc.description) { descSection.classList.remove('hidden'); document.getElementById('detailsDesc').textContent = loc.description; }
+  if (loc.description) { descSection.classList.remove('hidden'); document.getElementById('detailsDesc').textContent = loc.description; descSection.querySelectorAll('.auto-trans').forEach(n => n.remove()); attachTranslation(document.getElementById('detailsDesc'), 'location', loc.id, loc.description, descSection); }
   else descSection.classList.add('hidden');
 
-  document.getElementById('detailsAdded').textContent = 'Added on ' + new Date(loc.created_at).toLocaleDateString();
+  document.getElementById('detailsAdded').textContent = tr('addedOn') + ' ' + new Date(loc.created_at).toLocaleDateString(lang === 'cs' ? 'cs-CZ' : lang === 'de' ? 'de-DE' : undefined);
 
   document.getElementById('commentName').value = '';
   document.getElementById('commentText').value = '';
   document.getElementById('commentCharCount').textContent = '0';
+  setStarPickerValue('commentStars', 0); document.getElementById('commentRatingLabel').textContent = '';
   await loadComments(id);
 
   document.getElementById('detailsViewBody').classList.remove('hidden');
@@ -1045,7 +1078,7 @@ document.getElementById('editPhotoInput').addEventListener('change', async (e) =
     editPhotoData = await compressImage(file);
     document.getElementById('editPhotoPreview').src = editPhotoData;
     document.getElementById('editPhotoPreviewWrap').classList.remove('hidden');
-  } catch { showToast('Could not process that image.', true); }
+  } catch { showToast(tr('tImgFail'), true); }
 });
 document.getElementById('editPhotoRemoveBtn').addEventListener('click', () => {
   editPhotoData = null;
@@ -1079,7 +1112,7 @@ document.getElementById('editSaveBtn').addEventListener('click', async () => {
     await refreshCategoryCounts();
     renderCategoryLists();
     renderMarkers();
-    showToast('Location updated.');
+    showToast(tr('tUpdated'));
     openDetailsPanel(updated.id);
   } catch (err) {
     showToast(err.message, true);
@@ -1087,7 +1120,7 @@ document.getElementById('editSaveBtn').addEventListener('click', async () => {
 });
 
 async function deleteLocation(id) {
-  if (!confirm('Delete this location? This cannot be undone.')) return;
+  if (!confirm(tr('cConfirmLoc'))) return;
   try {
     await api(`/locations/${id}`, { method: 'DELETE' });
     locations = locations.filter(l => l.id !== id);
@@ -1095,22 +1128,50 @@ async function deleteLocation(id) {
     renderCategoryLists();
     renderMarkers();
     updateStatusCluster();
-    showToast('Location deleted.');
+    showToast(tr('tDeleted'));
   } catch (err) {
     showToast(err.message, true);
   }
 }
 
+// ===================== Automatic translation of user text =====================
+// Shows the visitor's language by default, keeps the original one click away, and falls back to the original on any error.
+function attachTranslation(el, kind, id, original, noteHost) {
+  const myLang = lang, myPlace = currentDetailsId;
+  if (!original || !original.trim()) return;
+  fetch(`${API_BASE}/translate?kind=${kind}&id=${id}&lang=${myLang}`).then(r => r.json()).then(d => {
+    if (!d || !d.changed || !d.text || lang !== myLang || currentDetailsId !== myPlace || !el.isConnected) return;
+    let showing = true;
+    const note = document.createElement('div');
+    note.className = 'auto-trans';
+    const label = document.createElement('span');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    note.append(label, document.createTextNode(' · '), btn);
+    const paint = () => { el.textContent = showing ? d.text : original; label.textContent = showing ? tr('autoTrans') : ''; btn.textContent = showing ? tr('showOrig') : tr('showTrans'); label.style.display = showing ? '' : 'none'; note.childNodes[1].textContent = showing ? ' · ' : ''; };
+    btn.addEventListener('click', () => { showing = !showing; paint(); });
+    paint();
+    noteHost.appendChild(note);
+  }).catch(() => {});
+}
+
 // ===================== Comments =====================
 async function loadComments(locationId) {
   const list = document.getElementById('commentsList');
-  list.innerHTML = '<div class="empty-note">Loading…</div>';
+  list.innerHTML = `<div class="empty-note">${tr('loadingC')}</div>`;
   try {
     const comments = await api(`/locations/${locationId}/comments`);
     document.getElementById('commentsCount').textContent = comments.length;
+    const rated = comments.filter(c => c.rating);
+    const avgEl = document.getElementById('commentsAvg');
+    if (rated.length) {
+      const avg = rated.reduce((n, c) => n + c.rating, 0) / rated.length;
+      avgEl.innerHTML = `${iconSvg('star', 12)} ${avg.toFixed(1)} <small>${tr('avgRating')}</small>`;
+      avgEl.classList.remove('hidden');
+    } else avgEl.classList.add('hidden');
     list.innerHTML = '';
     if (comments.length === 0) {
-      list.innerHTML = '<div class="empty-note">No comments yet. Be the first to share your experience!</div>';
+      list.innerHTML = `<div class="empty-note">${tr('noCommentsYet')}</div>`;
       return;
     }
     comments.forEach(c => {
@@ -1119,10 +1180,11 @@ async function loadComments(locationId) {
       row.innerHTML = `
         <div class="top">
           <span class="author">${escapeHtml(c.name)}</span>
-          <span class="date">${new Date(c.created_at).toLocaleDateString()}</span>
+          <span class="date">${new Date(c.created_at).toLocaleDateString(lang === 'cs' ? 'cs-CZ' : lang === 'de' ? 'de-DE' : undefined)}</span>
         </div>
+        ${c.rating ? `<div class="c-stars" aria-label="${c.rating}/5">${[1,2,3,4,5].map(i => iconSvg(i <= c.rating ? 'star' : 'starOutline', 13)).join('')}</div>` : ''}
         <div class="body">${escapeHtml(c.comment)}</div>
-        ${adminToken ? `<button class="del-comment" title="Delete comment">${iconSvg('trash', 12)}</button>` : ''}
+        ${adminToken ? `<button class="del-comment" title="${tr('delete')}">${iconSvg('trash', 12)}</button>` : ''}
       `;
       if (adminToken) {
         row.querySelector('.del-comment').addEventListener('click', async () => {
@@ -1131,9 +1193,10 @@ async function loadComments(locationId) {
         });
       }
       list.appendChild(row);
+      attachTranslation(row.querySelector('.body'), 'comment', c.id, c.comment, row);
     });
   } catch (err) {
-    list.innerHTML = '<div class="empty-note">Could not load comments.</div>';
+    list.innerHTML = `<div class="empty-note">${tr('commentsFail')}</div>`;
   }
 }
 document.getElementById('commentText').addEventListener('input', (e) => {
@@ -1143,15 +1206,17 @@ document.getElementById('commentSubmitBtn').addEventListener('click', async () =
   if (!currentDetailsId) return;
   const name = document.getElementById('commentName').value.trim();
   const comment = document.getElementById('commentText').value.trim();
-  if (!name) { showToast('Please enter your name.', true); return; }
-  if (!comment) { showToast('Please enter a comment.', true); return; }
+  const crating = parseInt(document.getElementById('commentStars').dataset.value, 10) || null;
+  if (!name) { showToast(tr('tNeedYourName'), true); return; }
+  if (!comment) { showToast(tr('tNeedComment'), true); return; }
   try {
-    await api(`/locations/${currentDetailsId}/comments`, { method: 'POST', body: JSON.stringify({ name, comment }) });
+    await api(`/locations/${currentDetailsId}/comments`, { method: 'POST', body: JSON.stringify({ name, comment, rating: crating }) });
     document.getElementById('commentName').value = '';
     document.getElementById('commentText').value = '';
     document.getElementById('commentCharCount').textContent = '0';
+    setStarPickerValue('commentStars', 0); document.getElementById('commentRatingLabel').textContent = '';
     loadComments(currentDetailsId);
-    showToast('Comment added.');
+    showToast(tr('tCommentAdded'));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1213,7 +1278,7 @@ function renderAddrResults(places, geo, loading) {
     places.forEach(l => {
       const cat = categoryById(l.category);
       addrItems.push({ type: 'saved', loc: l });
-      html += `<div class="addr-item" role="option" data-i="${addrItems.length - 1}"><span class="addr-badge" style="background:${cat.color}26;color:${cat.color}">${iconSvg(cat.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(cat.label)}</small></span></div>`;
+      html += `<div class="addr-item" role="option" data-i="${addrItems.length - 1}"><span class="addr-badge" style="background:${cat.color}26;color:${cat.color}">${iconSvg(cat.icon, 15)}</span><span class="addr-text"><b>${escapeHtml(l.name)}</b><small>${escapeHtml(catName(cat))}</small></span></div>`;
     });
   }
   if (geo.length) {
@@ -1297,10 +1362,10 @@ addrInput.addEventListener('focus', () => { if (addrInput.value.trim() && addrIt
 document.addEventListener('click', (e) => { if (!e.target.closest('#addrSearch')) hideAddrResults(); });
 addrClear.addEventListener('click', () => { addrInput.value = ''; addrClear.classList.add('hidden'); hideAddrResults(); clearSearchPin(); addrInput.focus(); });
 document.getElementById('locateBtn').addEventListener('click', () => {
-  if (!navigator.geolocation) return showToast('Location is not available in this browser.', true);
+  if (!navigator.geolocation) return showToast(tr('tNoGeo'), true);
   navigator.geolocation.getCurrentPosition(
     (pos) => { map.setView([pos.coords.latitude, pos.coords.longitude], 16); showSearchPin(pos.coords.latitude, pos.coords.longitude, ''); },
-    () => showToast('Could not get your location. Check the browser permission.', true),
+    () => showToast(tr('tGeoFail'), true),
     { enableHighAccuracy: true, timeout: 8000 });
 });
 // clicking the map in Add mode drops a pin where you clicked
@@ -1327,7 +1392,7 @@ function renderPager(id) {
   if (list.length < 2) return pager.classList.add('hidden');
   const i = list.findIndex(l => l.id === id);
   const cat = categoryById(loc.category);
-  document.getElementById('pagerText').textContent = `${i + 1} ${COPY[lang].ofN} ${list.length} · ${cat.label}`;
+  document.getElementById('pagerText').textContent = `${i + 1} ${COPY[lang].ofN} ${list.length} · ${catName(cat)}`;
   pager.classList.remove('hidden');
   const go = (d) => {
     const n = list[(i + d + list.length) % list.length];

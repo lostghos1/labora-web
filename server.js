@@ -11,6 +11,7 @@ app.use(express.json({ limit: '2mb' }));
 app.use('/api/locations', require('./routes/locations'));
 app.use('/api/categories', require('./routes/categories'));
 app.use('/api', require('./routes/comments'));
+app.use('/api', require('./routes/translate'));
 app.use('/api/admin', require('./routes/admin'));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 

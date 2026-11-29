@@ -10,11 +10,13 @@ router.get('/', wrap(async (req, res) => {
   const cats = await q.all('SELECT * FROM categories ORDER BY sort_order ASC, created_at ASC');
   const counts = await q.all('SELECT category_id, COUNT(*) AS c FROM locations GROUP BY category_id');
   const m = Object.fromEntries(counts.map(c => [c.category_id, Number(c.c)]));
-  res.json(cats.map(c => ({ id: c.id, label: c.label, icon: c.icon, color: c.color, sort_order: c.sort_order, count: m[c.id] || 0 })));
+  res.json(cats.map(c => ({ id: c.id, label: c.label, label_cs: c.label_cs || null, label_de: c.label_de || null, icon: c.icon, color: c.color, sort_order: c.sort_order, count: m[c.id] || 0 })));
 }));
 
 router.post('/', requireAdmin, wrap(async (req, res) => {
   const { label, icon, color } = req.body || {};
+  const clean = v => (v && String(v).trim() ? String(v).trim().slice(0, 40) : null);
+  const label_cs = clean(req.body && req.body.label_cs), label_de = clean(req.body && req.body.label_de);
   if (!label || !String(label).trim() || String(label).length > 40) return res.status(400).json({ error: 'Category name is required (max 40 characters).' });
   if (!ICONS.includes(icon)) return res.status(400).json({ error: 'Pick an icon.' });
   if (!/^#[0-9A-Fa-f]{6}$/.test(color || '')) return res.status(400).json({ error: 'Color must be a hex value like #3B82F6.' });
@@ -23,8 +25,8 @@ router.post('/', requireAdmin, wrap(async (req, res) => {
   if (await q.get('SELECT id FROM categories WHERE id = ?', [id])) return res.status(409).json({ error: 'That category already exists.' });
   const m = await q.get('SELECT MAX(sort_order) AS m FROM categories');
   const order = (Number(m && m.m) || 0) + 1;
-  await q.run('INSERT INTO categories (id,label,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?)', [id, String(label).trim(), icon, color, order, q.now()]);
-  res.status(201).json({ id, label: String(label).trim(), icon, color, sort_order: order, count: 0 });
+  await q.run('INSERT INTO categories (id,label,label_cs,label_de,icon,color,sort_order,created_at) VALUES (?,?,?,?,?,?,?,?)', [id, String(label).trim(), label_cs, label_de, icon, color, order, q.now()]);
+  res.status(201).json({ id, label: String(label).trim(), label_cs, label_de, icon, color, sort_order: order, count: 0 });
 }));
 
 router.delete('/:id', requireAdmin, wrap(async (req, res) => {
