@@ -791,3 +791,25 @@ footer.site p.made-by a:hover{text-decoration:underline;opacity:1;}
 .auto-trans{margin-top:5px;font-size:10.5px;color:var(--text-soft);opacity:.85;}
 .auto-trans button{background:none;border:0;padding:0;font:inherit;color:var(--mode,var(--text-soft));cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
 .auto-trans button:hover{opacity:.8;}
+
+/* ---------- Multiple photos ---------- */
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin:10px 0 4px;}
+.photo-grid:empty{display:none;}
+.photo-tile{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--border);background:var(--bg-elevated-2);}
+.photo-tile img{width:100%;height:100%;object-fit:cover;display:block;}
+.photo-x{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+.photo-x:hover{background:var(--danger,#e5484d);}
+.photo-main{position:absolute;left:4px;bottom:4px;font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--mode,#2f6fed);color:#fff;}
+.photo-count{font-size:11px;color:var(--text-soft);margin:2px 0 8px;}
+.photo-count:empty{display:none;}
+.photo-add-btn{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:4px 0;}
+.photo-add-btn.hidden{display:none;}
+.gallery{margin-bottom:12px;}
+.gallery .details-photo{margin-bottom:8px;cursor:zoom-in;}
+.gallery-thumbs{display:flex;gap:7px;flex-wrap:wrap;}
+.gallery-thumbs:empty{display:none;}
+.gallery-thumb{width:52px;height:52px;border-radius:10px;border:2px solid transparent;background-size:cover;background-position:center;cursor:pointer;padding:0;opacity:.7;}
+.gallery-thumb.on{border-color:var(--mode,#2f6fed);opacity:1;}
+.gallery-thumb:hover{opacity:1;}
+.cat-edit-btn{background:none;border:0;color:var(--text-soft);cursor:pointer;padding:3px;display:inline-flex;border-radius:6px;}
+.cat-edit-btn:hover{color:var(--mode,var(--text));background:var(--bg-elevated-2);}

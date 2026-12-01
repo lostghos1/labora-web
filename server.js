@@ -6,7 +6,12 @@ const { init, usePg } = require('./db/database');
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: '2mb' }));
+// Lightweight check used by the keep-awake pinger. It does not touch the database, so the free database can sleep.
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+process.on('uncaughtException', e => console.error('Unexpected error (server kept running):', e && e.message));
+process.on('unhandledRejection', e => console.error('Unhandled rejection (server kept running):', e && e.message));
+app.use('/api/locations', express.json({ limit: '25mb' })); // up to 5 photos per place
+app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/locations', require('./routes/locations'));
 app.use('/api/categories', require('./routes/categories'));

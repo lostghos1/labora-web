@@ -6,7 +6,7 @@ en: {
   wizTitle:"Add New Location", wizAt:"Adding location at:", wizVisible:"This location will be visible to all users worldwide",
   wizS1:"Basic Information", wizS1p:"Let's start with the essentials", wizName:"Location Name *", wizNamePh:"Enter a name for this location", category:"Category",
   wizS2:"Rate This Location", wizS2p:"Help others know what to expect (optional)", overallRating:"Overall Rating", difficulty:"Terrain Difficulty",
-  wizS3:"Add a Photo", wizS3p:"Show others what this place looks like (optional)", uploadPhoto:"Upload Photo", photoHint:"PNG, JPG up to 10MB", remove:"Remove",
+  wizS3:"Add a Photo", wizS3p:"Show others what this place looks like (optional)", uploadPhoto:"Upload photos", photoHint:"Up to 5 photos, any size", remove:"Remove",
   wizS4:"Add Details", wizS4p:"Tell others about this location", description:"Description", wizDescPh:"What makes this location special? Share your experience…",
   wizDescNote:"Description is optional, but it helps others understand what makes this place special.", previous:"Previous", next:"Next", wizSubmit:"Add Location",
   adminAccess:"Admin Access", adminIntro:"Enter the admin code to access administrative features.", adminCode:"Admin Code", adminCodePh:"Enter admin code", adminLogin:"Access Admin Mode",
@@ -23,6 +23,7 @@ en: {
   noCommentsYet:"No comments yet. Be the first to share your experience!", loadingC:"Loading…", commentsFail:"Could not load comments.",
   tNeedYourName:"Please enter your name.", tNeedComment:"Please enter a comment.", tCommentAdded:"Comment added.", tNoGeo:"Location is not available in this browser.", tGeoFail:"Could not get your location. Check the browser permission.",
   addedOn:"Added on", noLocationsMatch:"No locations match your search.", noLocationsYet:"No locations yet.", total:"total", avgRating:"average",
+  photos:"Photos", mainPhoto:"Main", addPhotos:"Add photos", tTooManyPhotos:"You can add up to 5 photos.", tCatUpdated:"Category updated.", tConverting:"Converting iPhone photo…",
   autoTrans:"Translated automatically", showOrig:"Show original", showTrans:"Show translation",
   errs:{}
 },
@@ -32,7 +33,7 @@ cs: {
   wizTitle:"Přidat nové místo", wizAt:"Přidáváte místo na:", wizVisible:"Toto místo uvidí všichni uživatelé na celém světě",
   wizS1:"Základní informace", wizS1p:"Začněme tím nejdůležitějším", wizName:"Název místa *", wizNamePh:"Zadejte název tohoto místa", category:"Kategorie",
   wizS2:"Ohodnoťte toto místo", wizS2p:"Pomozte ostatním vědět, co čekat (volitelné)", overallRating:"Celkové hodnocení", difficulty:"Náročnost terénu",
-  wizS3:"Přidat fotku", wizS3p:"Ukažte ostatním, jak místo vypadá (volitelné)", uploadPhoto:"Nahrát fotku", photoHint:"PNG, JPG do 10 MB", remove:"Odebrat",
+  wizS3:"Přidat fotku", wizS3p:"Ukažte ostatním, jak místo vypadá (volitelné)", uploadPhoto:"Nahrát fotky", photoHint:"Až 5 fotek, libovolná velikost", remove:"Odebrat",
   wizS4:"Přidat podrobnosti", wizS4p:"Řekněte ostatním o tomto místě", description:"Popis", wizDescPh:"Čím je toto místo výjimečné? Podělte se o zkušenost…",
   wizDescNote:"Popis je volitelný, ale pomáhá ostatním pochopit, čím je místo výjimečné.", previous:"Zpět", next:"Další", wizSubmit:"Přidat místo",
   adminAccess:"Přístup správce", adminIntro:"Zadejte kód správce pro přístup ke správě.", adminCode:"Kód správce", adminCodePh:"Zadejte kód správce", adminLogin:"Vstoupit do správy",
@@ -49,6 +50,7 @@ cs: {
   noCommentsYet:"Zatím žádné komentáře. Buďte první, kdo se podělí o zkušenost!", loadingC:"Načítám…", commentsFail:"Komentáře se nepodařilo načíst.",
   tNeedYourName:"Zadejte své jméno.", tNeedComment:"Napište komentář.", tCommentAdded:"Komentář přidán.", tNoGeo:"Poloha není v tomto prohlížeči dostupná.", tGeoFail:"Polohu se nepodařilo zjistit. Zkontrolujte oprávnění v prohlížeči.",
   addedOn:"Přidáno", noLocationsMatch:"Hledání neodpovídá žádné místo.", noLocationsYet:"Zatím žádná místa.", total:"celkem", avgRating:"průměr",
+  photos:"Fotky", mainPhoto:"Hlavní", addPhotos:"Přidat fotky", tTooManyPhotos:"Můžete přidat nejvýše 5 fotek.", tCatUpdated:"Kategorie upravena.", tConverting:"Převádím fotku z iPhonu…",
   autoTrans:"Přeloženo automaticky", showOrig:"Zobrazit originál", showTrans:"Zobrazit překlad",
   errs:{ "Invalid admin code.":"Neplatný kód správce.", "Admin code is required.":"Kód správce je povinný.", "Server error.":"Chyba serveru.", "Your name is required.":"Jméno je povinné.", "Comment text is required.":"Text komentáře je povinný.", "Admin access required.":"Vyžadován přístup správce.", "That category already exists.":"Tato kategorie už existuje.", "Pick an icon.":"Vyberte ikonu.", "Admin login required.":"Vyžadováno přihlášení správce.", "Session expired. Please log in again.":"Relace vypršela. Přihlaste se znovu." }
 },
@@ -58,7 +60,7 @@ de: {
   wizTitle:"Neuen Ort hinzufügen", wizAt:"Ort wird hinzugefügt bei:", wizVisible:"Dieser Ort ist für alle Nutzer weltweit sichtbar",
   wizS1:"Grundinformationen", wizS1p:"Beginnen wir mit dem Wesentlichen", wizName:"Name des Ortes *", wizNamePh:"Namen für diesen Ort eingeben", category:"Kategorie",
   wizS2:"Diesen Ort bewerten", wizS2p:"Helfen Sie anderen zu wissen, was sie erwartet (optional)", overallRating:"Gesamtbewertung", difficulty:"Schwierigkeit des Geländes",
-  wizS3:"Foto hinzufügen", wizS3p:"Zeigen Sie anderen, wie der Ort aussieht (optional)", uploadPhoto:"Foto hochladen", photoHint:"PNG, JPG bis 10 MB", remove:"Entfernen",
+  wizS3:"Foto hinzufügen", wizS3p:"Zeigen Sie anderen, wie der Ort aussieht (optional)", uploadPhoto:"Fotos hochladen", photoHint:"Bis zu 5 Fotos, beliebige Größe", remove:"Entfernen",
   wizS4:"Details hinzufügen", wizS4p:"Erzählen Sie anderen von diesem Ort", description:"Beschreibung", wizDescPh:"Was macht diesen Ort besonders? Teilen Sie Ihre Erfahrung…",
   wizDescNote:"Die Beschreibung ist optional, hilft aber anderen zu verstehen, was diesen Ort besonders macht.", previous:"Zurück", next:"Weiter", wizSubmit:"Ort hinzufügen",
   adminAccess:"Admin-Zugang", adminIntro:"Geben Sie den Admin-Code ein, um die Verwaltung zu öffnen.", adminCode:"Admin-Code", adminCodePh:"Admin-Code eingeben", adminLogin:"Admin-Modus öffnen",
@@ -75,6 +77,7 @@ de: {
   noCommentsYet:"Noch keine Kommentare. Seien Sie der Erste, der seine Erfahrung teilt!", loadingC:"Wird geladen…", commentsFail:"Kommentare konnten nicht geladen werden.",
   tNeedYourName:"Bitte geben Sie Ihren Namen ein.", tNeedComment:"Bitte geben Sie einen Kommentar ein.", tCommentAdded:"Kommentar hinzugefügt.", tNoGeo:"Der Standort ist in diesem Browser nicht verfügbar.", tGeoFail:"Standort nicht verfügbar. Prüfen Sie die Browser-Berechtigung.",
   addedOn:"Hinzugefügt am", noLocationsMatch:"Keine Orte passen zu Ihrer Suche.", noLocationsYet:"Noch keine Orte.", total:"gesamt", avgRating:"Durchschnitt",
+  photos:"Fotos", mainPhoto:"Haupt", addPhotos:"Fotos hinzufügen", tTooManyPhotos:"Sie können höchstens 5 Fotos hinzufügen.", tCatUpdated:"Kategorie aktualisiert.", tConverting:"iPhone-Foto wird umgewandelt…",
   autoTrans:"Automatisch übersetzt", showOrig:"Original anzeigen", showTrans:"Übersetzung anzeigen",
   errs:{ "Invalid admin code.":"Ungültiger Admin-Code.", "Admin code is required.":"Admin-Code ist erforderlich.", "Server error.":"Serverfehler.", "Your name is required.":"Name ist erforderlich.", "Comment text is required.":"Kommentartext ist erforderlich.", "Admin access required.":"Admin-Zugang erforderlich.", "That category already exists.":"Diese Kategorie existiert bereits.", "Pick an icon.":"Wählen Sie ein Symbol.", "Admin login required.":"Admin-Anmeldung erforderlich.", "Session expired. Please log in again.":"Sitzung abgelaufen. Bitte erneut anmelden." }
 }

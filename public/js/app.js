@@ -54,8 +54,10 @@ const expandedCatsAdmin = new Set();
 // Wizard state
 let wizardStep = 1;
 let wizardLatLng = null;
-let wizardPhotoData = null;
-let editPhotoData = null;
+const MAX_PHOTOS = 5;
+let wizardPhotos = [];
+let editPhotos = [];
+let editingCatId = null;
 
 hydrateIcons();
 
@@ -440,10 +442,12 @@ function renderAdminCategoryList() {
       <span class="cat-icon-badge" style="background:${cat.color}33;color:${cat.color};">${iconSvg(cat.icon, 15)}</span>
       <span class="cat-name">${escapeHtml(catName(cat))}</span>
       <span class="cat-count">${cat.count}</span>
-      ${canDeleteCat ? `<button class="cat-delete-btn" title="Delete category">${iconSvg('trash', 14)}</button>` : ''}
+      <button class="cat-edit-btn" title="${tr('edit')}">${iconSvg('pencil', 14)}</button>
+      ${canDeleteCat ? `<button class="cat-delete-btn" title="${tr('delete')}">${iconSvg('trash', 14)}</button>` : ''}
     `;
+    header.querySelector('.cat-edit-btn').addEventListener('click', (e) => { e.stopPropagation(); startEditCategory(cat); });
     header.addEventListener('click', (e) => {
-      if (e.target.closest('.cat-delete-btn')) return;
+      if (e.target.closest('.cat-delete-btn') || e.target.closest('.cat-edit-btn')) return;
       if (expandedCatsAdmin.has(cat.id)) expandedCatsAdmin.delete(cat.id);
       else expandedCatsAdmin.add(cat.id);
       renderAdminCategoryList();
@@ -769,7 +773,7 @@ buildDifficultyPicker('editDifficultyPicker');
 buildStarPicker('commentStars', (val) => { document.getElementById('commentRatingLabel').textContent = val ? tr('r' + val) : ''; });
 
 // ===================== Photo compression ====================
-function compressImage(file, maxDim = 800, quality = 0.72) {
+function compressImage(file, maxDim = 1600, quality = 0.82) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -782,8 +786,12 @@ function compressImage(file, maxDim = 800, quality = 0.72) {
         }
         const canvas = document.createElement('canvas');
         canvas.width = width; canvas.height = height;
-        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); // PNGs with transparency would turn black as JPEG
+        ctx.drawImage(img, 0, 0, width, height);
+        let q = quality, out = canvas.toDataURL('image/jpeg', q);
+        while (out.length > 3500000 && q > 0.4) { q -= 0.1; out = canvas.toDataURL('image/jpeg', q); } // stay under the server limit
+        resolve(out);
       };
       img.onerror = reject;
       img.src = reader.result;
@@ -793,13 +801,64 @@ function compressImage(file, maxDim = 800, quality = 0.72) {
   });
 }
 
+// Shows the chosen photos as small tiles with a remove button, and keeps the "n / 5" counter.
+function renderPhotoGrid(gridId, countId, list, dropId) {
+  const grid = document.getElementById(gridId);
+  grid.innerHTML = '';
+  list.forEach((src, i) => {
+    const tile = document.createElement('div');
+    tile.className = 'photo-tile';
+    tile.innerHTML = `<img alt="" /><button type="button" class="photo-x" aria-label="${tr('remove')}">${iconSvg('x', 12)}</button>${i === 0 ? `<span class="photo-main">${tr('mainPhoto')}</span>` : ''}`;
+    tile.querySelector('img').src = src;
+    tile.querySelector('.photo-x').addEventListener('click', () => { list.splice(i, 1); renderPhotoGrid(gridId, countId, list, dropId); });
+    grid.appendChild(tile);
+  });
+  document.getElementById(countId).textContent = list.length ? `${list.length} / ${MAX_PHOTOS}` : '';
+  const drop = document.getElementById(dropId);
+  if (drop) drop.classList.toggle('hidden', list.length >= MAX_PHOTOS);
+}
+// iPhone photos are often HEIC, which most browsers cannot open. Convert them to JPEG first (the converter loads only when needed).
+let heicLoader = null;
+function loadHeicConverter() {
+  if (window.heic2any) return Promise.resolve();
+  if (!heicLoader) heicLoader = new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = '/vendor/heic2any/heic2any.min.js';
+    el.onload = resolve;
+    el.onerror = () => { heicLoader = null; el.remove(); reject(new Error('converter')); };
+    document.head.appendChild(el);
+  });
+  return heicLoader;
+}
+const isHeic = f => /hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
+async function photoToDataUrl(file) {
+  try { return await compressImage(file); }                       // normal case (and Safari, which can read HEIC itself)
+  catch (err) {
+    if (!isHeic(file)) throw err;
+    showToast(tr('tConverting'));
+    await loadHeicConverter();
+    let out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+    if (Array.isArray(out)) out = out[0];
+    return compressImage(out);
+  }
+}
+async function addPhotoFiles(files, list, gridId, countId, dropId) {
+  const room = MAX_PHOTOS - list.length;
+  const picked = Array.from(files).filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name));
+  if (picked.length > room) showToast(tr('tTooManyPhotos'), true);
+  for (const f of picked.slice(0, Math.max(room, 0))) {
+    try { list.push(await photoToDataUrl(f)); renderPhotoGrid(gridId, countId, list, dropId); }
+    catch { showToast(tr('tImgFail'), true); }
+  }
+}
+
 // ===================== Add New Location — wizard ====================
 const addWizardOverlay = document.getElementById('addWizardOverlay');
 
 function openWizard(latlng, address) {
   wizardLatLng = latlng;
   wizardStep = 1;
-  wizardPhotoData = null;
+  wizardPhotos = [];
   document.getElementById('wizName').value = '';
   document.getElementById('wizNameCount').textContent = '0';
   document.getElementById('wizCategory').value = categories[0] ? categories[0].id : 'others';
@@ -810,7 +869,7 @@ function openWizard(latlng, address) {
   setDifficultyPickerValue('wizDifficultyPicker', '');
   document.getElementById('wizDifficultyLabel').textContent = tr('notSet');
   document.getElementById('wizPhotoInput').value = '';
-  document.getElementById('wizPhotoPreviewWrap').classList.add('hidden');
+  renderPhotoGrid('wizPhotoGrid', 'wizPhotoCount', wizardPhotos, 'wizPhotoDrop');
   document.getElementById('wizCoords').textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
   setWizardAddress(address || '');
   if (!address) reverseGeocode(latlng).then(a => { if (a && wizardLatLng === latlng) setWizardAddress(a); });
@@ -861,18 +920,8 @@ document.getElementById('wizNextBtn').addEventListener('click', () => {
 document.getElementById('wizPrevBtn').addEventListener('click', () => showWizardStep(Math.max(wizardStep - 1, 1)));
 
 document.getElementById('wizPhotoInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    wizardPhotoData = await compressImage(file);
-    document.getElementById('wizPhotoPreview').src = wizardPhotoData;
-    document.getElementById('wizPhotoPreviewWrap').classList.remove('hidden');
-  } catch { showToast(tr('tImgFail'), true); }
-});
-document.getElementById('wizPhotoRemoveBtn').addEventListener('click', () => {
-  wizardPhotoData = null;
-  document.getElementById('wizPhotoInput').value = '';
-  document.getElementById('wizPhotoPreviewWrap').classList.add('hidden');
+  await addPhotoFiles(e.target.files, wizardPhotos, 'wizPhotoGrid', 'wizPhotoCount', 'wizPhotoDrop');
+  e.target.value = '';
 });
 
 document.getElementById('wizSubmitBtn').addEventListener('click', async () => {
@@ -890,7 +939,7 @@ document.getElementById('wizSubmitBtn').addEventListener('click', async () => {
         name, description, category, lat: wizardLatLng.lat, lng: wizardLatLng.lng,
         rating: ratingVal > 0 ? ratingVal : null,
         difficulty,
-        photo: wizardPhotoData,
+        photos: wizardPhotos,
       })
     });
     locations.unshift(created);
@@ -940,11 +989,38 @@ document.getElementById('adminLogoutBtn').addEventListener('click', () => {
 });
 
 // ===================== Admin: categories =====================
+function setCategoryFormMode(editId) {
+  editingCatId = editId;
+  const btn = document.getElementById('saveAddCategoryBtn');
+  btn.setAttribute('data-i18n', editId ? 'save' : 'addCategory');
+  btn.textContent = tr(editId ? 'save' : 'addCategory');
+}
+function resetCategoryForm() {
+  ['newCatLabel', 'newCatLabelCs', 'newCatLabelDe'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('newCatColor').value = '#3B82F6';
+  setCategoryFormMode(null);
+}
+function startEditCategory(cat) {
+  populateCategorySelects();
+  setCategoryFormMode(cat.id);
+  document.getElementById('newCatLabel').value = cat.label || '';
+  document.getElementById('newCatLabelCs').value = cat.label_cs || '';
+  document.getElementById('newCatLabelDe').value = cat.label_de || '';
+  document.getElementById('newCatIcon').value = cat.icon;
+  document.getElementById('newCatColor').value = cat.color;
+  const form = document.getElementById('addCategoryForm');
+  form.classList.remove('hidden');
+  form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  document.getElementById('newCatLabel').focus();
+}
 document.getElementById('showAddCategoryBtn').addEventListener('click', () => {
-  document.getElementById('addCategoryForm').classList.toggle('hidden');
+  const form = document.getElementById('addCategoryForm');
+  if (editingCatId) { resetCategoryForm(); form.classList.remove('hidden'); return; }
+  form.classList.toggle('hidden');
 });
 document.getElementById('cancelAddCategoryBtn').addEventListener('click', () => {
   document.getElementById('addCategoryForm').classList.add('hidden');
+  resetCategoryForm();
 });
 document.getElementById('saveAddCategoryBtn').addEventListener('click', async () => {
   const label = document.getElementById('newCatLabel').value.trim();
@@ -952,14 +1028,16 @@ document.getElementById('saveAddCategoryBtn').addEventListener('click', async ()
   const color = document.getElementById('newCatColor').value;
   const label_cs = document.getElementById('newCatLabelCs').value.trim(), label_de = document.getElementById('newCatLabelDe').value.trim();
   if (!label) { showToast(tr('tCatNameReq'), true); return; }
+  const editing = editingCatId;
   try {
-    await api('/categories', { method: 'POST', body: JSON.stringify({ label, label_cs, label_de, icon, color }) });
+    await api(editing ? `/categories/${editing}` : '/categories', { method: editing ? 'PUT' : 'POST', body: JSON.stringify({ label, label_cs, label_de, icon, color }) });
     categories = await api('/categories');
     populateCategorySelects();
     renderCategoryLists();
-    document.getElementById('newCatLabel').value = ''; document.getElementById('newCatLabelCs').value = ''; document.getElementById('newCatLabelDe').value = '';
+    if (editing) { renderMarkers(); updateStatusCluster(); }
     document.getElementById('addCategoryForm').classList.add('hidden');
-    showToast(tr('tCatAdded'));
+    resetCategoryForm();
+    showToast(tr(editing ? 'tCatUpdated' : 'tCatAdded'));
   } catch (err) {
     showToast(err.message, true);
   }
@@ -990,6 +1068,25 @@ function mapsLinks(lat, lng) {
   };
 }
 
+function renderGallery(photos) {
+  const box = document.getElementById('detailsGallery'), main = document.getElementById('detailsPhoto'), thumbs = document.getElementById('detailsThumbs');
+  thumbs.innerHTML = '';
+  if (!photos.length) { box.classList.add('hidden'); main.removeAttribute('src'); return; }
+  box.classList.remove('hidden');
+  const show = i => {
+    main.src = photos[i];
+    main.onclick = () => window.open(photos[i], '_blank');
+    thumbs.querySelectorAll('button').forEach((b, k) => b.classList.toggle('on', k === i));
+  };
+  if (photos.length > 1) photos.forEach((src, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gallery-thumb'; b.style.backgroundImage = `url('${src}')`; b.setAttribute('aria-label', `${i + 1} / ${photos.length}`);
+    b.addEventListener('click', () => show(i));
+    thumbs.appendChild(b);
+  });
+  show(0);
+}
+
 async function openDetailsPanel(id, startInEdit = false) {
   const loc = locations.find(l => l.id === id);
   if (!loc) return;
@@ -1000,9 +1097,7 @@ async function openDetailsPanel(id, startInEdit = false) {
   document.getElementById('detailsDeleteBtn').classList.toggle('hidden', !adminToken);
   document.getElementById('detailsPanel').classList.remove('wide');
 
-  const photoEl = document.getElementById('detailsPhoto');
-  if (loc.photo) { photoEl.src = loc.photo; photoEl.classList.remove('hidden'); }
-  else photoEl.classList.add('hidden');
+  renderGallery(loc.photos || []);
 
   document.getElementById('detailsName').textContent = loc.name;
   document.getElementById('detailsCategory').innerHTML = `${iconSvg(cat.icon, 13)} ${escapeHtml(catName(cat))}`;
@@ -1063,27 +1158,16 @@ function openEditBody(loc) {
   document.getElementById('editCategory').value = loc.category;
   setStarPickerValue('editRatingStars', loc.rating || 0);
   setDifficultyPickerValue('editDifficultyPicker', loc.difficulty || '');
-  editPhotoData = loc.photo || null;
-  if (loc.photo) { document.getElementById('editPhotoPreview').src = loc.photo; document.getElementById('editPhotoPreviewWrap').classList.remove('hidden'); }
-  else document.getElementById('editPhotoPreviewWrap').classList.add('hidden');
+  editPhotos = [...(loc.photos || [])];
+  renderPhotoGrid('editPhotoGrid', 'editPhotoCount', editPhotos, 'editPhotoAdd');
   document.getElementById('editPhotoInput').value = '';
 
   document.getElementById('detailsViewBody').classList.add('hidden');
   document.getElementById('detailsEditBody').classList.remove('hidden');
 }
 document.getElementById('editPhotoInput').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    editPhotoData = await compressImage(file);
-    document.getElementById('editPhotoPreview').src = editPhotoData;
-    document.getElementById('editPhotoPreviewWrap').classList.remove('hidden');
-  } catch { showToast(tr('tImgFail'), true); }
-});
-document.getElementById('editPhotoRemoveBtn').addEventListener('click', () => {
-  editPhotoData = null;
-  document.getElementById('editPhotoInput').value = '';
-  document.getElementById('editPhotoPreviewWrap').classList.add('hidden');
+  await addPhotoFiles(e.target.files, editPhotos, 'editPhotoGrid', 'editPhotoCount', 'editPhotoAdd');
+  e.target.value = '';
 });
 document.getElementById('editCancelBtn').addEventListener('click', () => {
   document.getElementById('detailsPanel').classList.remove('wide');
@@ -1105,7 +1189,7 @@ document.getElementById('editSaveBtn').addEventListener('click', async () => {
         name, description, category,
         rating: ratingVal > 0 ? ratingVal : null,
         difficulty,
-        photo: editPhotoData,
+        photos: editPhotos,
       })
     });
     locations = locations.map(l => (l.id === updated.id ? updated : l));

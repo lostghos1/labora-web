@@ -29,6 +29,20 @@ router.post('/', requireAdmin, wrap(async (req, res) => {
   res.status(201).json({ id, label: String(label).trim(), label_cs, label_de, icon, color, sort_order: order, count: 0 });
 }));
 
+router.put('/:id', requireAdmin, wrap(async (req, res) => {
+  const cur = await q.get('SELECT * FROM categories WHERE id = ?', [req.params.id]);
+  if (!cur) return res.status(404).json({ error: 'Category not found.' });
+  const { label, icon, color } = req.body || {};
+  const clean = v => (v && String(v).trim() ? String(v).trim().slice(0, 40) : null);
+  if (!label || !String(label).trim() || String(label).length > 40) return res.status(400).json({ error: 'Category name is required (max 40 characters).' });
+  if (!ICONS.includes(icon)) return res.status(400).json({ error: 'Pick an icon.' });
+  if (!/^#[0-9A-Fa-f]{6}$/.test(color || '')) return res.status(400).json({ error: 'Color must be a hex value like #3B82F6.' });
+  await q.run('UPDATE categories SET label=?, label_cs=?, label_de=?, icon=?, color=? WHERE id=?',
+    [String(label).trim(), clean(req.body.label_cs), clean(req.body.label_de), icon, color, req.params.id]);
+  const m = await q.get('SELECT COUNT(*) AS c FROM locations WHERE category_id = ?', [req.params.id]);
+  res.json({ id: cur.id, label: String(label).trim(), label_cs: clean(req.body.label_cs), label_de: clean(req.body.label_de), icon, color, sort_order: cur.sort_order, count: Number(m.c) });
+}));
+
 router.delete('/:id', requireAdmin, wrap(async (req, res) => {
   const { id } = req.params;
   if (id === 'others') return res.status(400).json({ error: 'The "Others" category cannot be deleted.' });
